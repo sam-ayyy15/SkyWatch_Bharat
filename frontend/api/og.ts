@@ -1,6 +1,7 @@
 // /api/og?kind=event|state&id=… : the 1200×630 link-preview picture.
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { fileURLToPath } from "node:url"
 import { createElement as h, type ReactElement, type ReactNode } from "react"
 import { eventFacts, getEvent, getStateSummary, HAZARD, num, placeOf, stateBySlug, whenIST } from "./_data.js"
 
@@ -8,13 +9,24 @@ const C = { bg: "#fafaf9", card: "#ffffff", text: "#1c1917", muted: "#57534e", b
 
 // Fonts (SIL Open Font License) and resvg's WebAssembly build (MPL-2.0) ship with the
 // function: vercel.json includes _assets/, at the same path under the working directory.
-const ASSETS = join(process.cwd(), "api", "_assets")
+// The tracer copies files referenced next to the module; the cwd paths are fallbacks.
+const ASSET_DIRS = [
+  fileURLToPath(new URL("./_assets/", import.meta.url)),
+  join(process.cwd(), "api", "_assets"),
+  join(process.cwd(), "frontend", "api", "_assets"),
+]
+const ASSETS = ASSET_DIRS.find((d) => existsSync(join(d, "resvg.wasm"))) ?? ASSET_DIRS[0]
+// Reference each file statically so the function's file tracer bundles it.
+const FONT_HEAD = new URL("./_assets/bricolage-grotesque-latin-600-normal.woff", import.meta.url)
+const FONT_BODY = new URL("./_assets/inter-latin-400-normal.woff", import.meta.url)
+const RESVG_WASM = new URL("./_assets/resvg.wasm", import.meta.url)
+const asset = (u: URL, name: string) => (existsSync(u) ? readFileSync(u) : readFileSync(join(ASSETS, name)))
 type Font = { name: string; weight: 400 | 600; style: "normal"; data: Buffer }
 let fonts: Font[] | null = null
 function loadFonts(): Font[] {
   fonts ??= [
-    { name: "Bricolage Grotesque", weight: 600, style: "normal", data: readFileSync(join(ASSETS, "bricolage-grotesque-latin-600-normal.woff")) },
-    { name: "Inter", weight: 400, style: "normal", data: readFileSync(join(ASSETS, "inter-latin-400-normal.woff")) },
+    { name: "Bricolage Grotesque", weight: 600, style: "normal", data: asset(FONT_HEAD, "bricolage-grotesque-latin-600-normal.woff") },
+    { name: "Inter", weight: 400, style: "normal", data: asset(FONT_BODY, "inter-latin-400-normal.woff") },
   ]
   return fonts
 }
@@ -23,7 +35,7 @@ function loadFonts(): Font[] {
 let wasmReady: Promise<unknown> | null = null
 async function renderer() {
   const resvg = await import("@resvg/resvg-wasm")
-  wasmReady ??= resvg.initWasm(readFileSync(join(ASSETS, "resvg.wasm")))
+  wasmReady ??= resvg.initWasm(asset(RESVG_WASM, "resvg.wasm"))
   await wasmReady
   return resvg.Resvg
 }
@@ -105,7 +117,8 @@ export async function GET(request: Request) {
     console.error(`og: ${stage} failed:`, err instanceof Error ? err.message : err)
     return new Response(null, {
       status: 302,
-      headers: { location: "/og-default.png", "x-og-stage": stage, "cache-control": "no-store" },
+      // Which step failed, and the asset folder it settled on: no secrets, only paths.
+      headers: { location: "/og-default.png", "x-og-stage": stage, "x-og-assets": existsSync(ASSETS) ? ASSETS : `missing: ${ASSETS}`, "cache-control": "no-store" },
     })
   }
 }
