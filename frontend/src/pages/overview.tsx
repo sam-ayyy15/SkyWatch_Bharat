@@ -367,13 +367,13 @@ export default function OverviewPage() {
         </div>
       </div>
       <Figures />
-      <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] lg:gap-0">
-        <div className="flex min-w-0 flex-col gap-8 lg:pr-8">
+      <div className="grid gap-10 py-10 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-x-0 xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] xl:gap-y-0">
+        <div className="flex min-w-0 flex-col gap-8 md:pr-8">
           <PullQuote />
           <Inside />
         </div>
-        <div className="min-w-0 lg:border-l lg:px-8"><CityAir /></div>
-        <div className="min-w-0 lg:border-l lg:pl-8"><Freshness /></div>
+        <div className="min-w-0 md:border-l md:pl-8 xl:pr-8"><CityAir /></div>
+        <div className="min-w-0 md:col-span-2 xl:col-span-1 xl:border-l xl:pl-8"><Freshness /></div>
       </div>
     </div>
   )
