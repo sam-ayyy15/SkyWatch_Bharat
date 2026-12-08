@@ -2,8 +2,8 @@
 
 India-focused environmental and natural-disaster monitoring: fire hotspots, earthquakes,
 floods, cyclones and air pollution from five public sources, cleaned by a Python ETL
-pipeline into Supabase and shown on a Next.js dashboard. Data is fetched periodically,
-not in real time.
+pipeline into Supabase and shown on a React + Vite dashboard (`frontend/`). Data is fetched
+periodically, not in real time.
 
 ## Build progress
 
@@ -18,7 +18,7 @@ not in real time.
 | 7 | Archiving and retention | Done: `archive.py` (SQLite in a private Supabase Storage bucket) |
 | 8 | Failure monitoring and alerts | Done: `monitor.py`, migration 003 |
 | 9 | Scheduling and deployment (GitHub Actions) | Done: `.github/workflows/` (ingest 3x daily, archive daily, backfill, CI) |
-| 10 | Next.js dashboard and analytics | Next |
+| 10 | Dashboard and analytics | Done: `frontend/` (React + Vite), migration 004 views; Vercel deploy pending |
 
 ## Data sources
 
@@ -130,7 +130,7 @@ All channels are optional, and monitoring never changes a run's exit code.
 | `ingest.yml` | 05:47, 13:47, 21:47 IST, and manually (source, dry run) | `pipeline.py` |
 | `archive.yml` | 01:15 IST daily, and manually | `archive.py` |
 | `backfill.yml` | manual only (source, days, dry run) | `backfill.py` |
-| `ci.yml` | every push and pull request touching `pipeline/` | ruff, mypy, pytest |
+| `ci.yml` | every push and pull request touching `pipeline/` or `frontend/` | ruff, mypy, pytest; frontend lint, types and build |
 
 Ingest, archive and backfill share one concurrency group, so they never overlap: a
 run that starts while another is going waits for it. A failing scheduled ingest or
@@ -150,3 +150,37 @@ Repository secrets (Settings -> Secrets and variables -> Actions):
 
 GitHub disables scheduled workflows after 60 days without repository activity; the
 Healthchecks.io check is what notices that.
+
+## Dashboard
+
+`frontend/` is a static single-page app (React, TypeScript, Vite, Tailwind CSS, shadcn/ui)
+that reads Supabase directly with the publishable key; Row Level Security makes that key
+read-only. Nothing secret reaches the browser.
+
+| Page | What it shows |
+|------|---------------|
+| Overview | Hero map, headline counts, latest events, PM2.5 by city, source freshness |
+| Live map | MapLibre + deck.gl: fire heatmap / hexbins / points, earthquakes, floods, cyclone tracks, air-quality stations; 3D mode, 1-30 day window, timeline playback, event details, shareable URLs |
+| Analytics | Fires per day and by state, weekly event frequency, earthquake magnitudes, pollutant trends by city, state comparison, per-station CPCB AQI check (every chart has a table view) |
+| Pipeline | Per-source health, freshness, last success, recent runs |
+| Sources | Data sources, licences and how to read the data |
+
+Pollutant values are concentrations with units. A CPCB AQI is shown only when a
+station has 24-hour averages from at least 16 hourly values for three or more
+pollutants (one of them PM2.5 or PM10); with readings fetched three times a day that
+is not yet the case, and the dashboard says so. All times are IST.
+
+The dashboard's views and the `fire_points` function are in
+`pipeline/migrations/004_dashboard_views.sql`. India's boundaries
+(`frontend/public/data/`) are simplified from `pipeline/data/` (geoBoundaries, ODbL).
+
+```bash
+cd frontend
+cp .env.example .env.local   # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+npm ci
+npm run dev                  # http://localhost:5173
+npm run build                # static site in dist/
+```
+
+Hosting: Vercel (free tier) with the project root set to `frontend/`; `vercel.json`
+handles SPA routing and caching. Set the two `VITE_` variables in the Vercel project.

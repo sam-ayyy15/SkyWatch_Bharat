@@ -1,11 +1,12 @@
 name: CI
 
-# Lint, types and tests for the pipeline. No secrets: the tests never touch the network.
+# Lint, types and tests for the pipeline, and lint, types and build for the dashboard.
+# No secrets: the tests never touch the network, and the build needs no keys.
 on:
   push:
-    paths: ["pipeline/**", ".github/workflows/ci.yml"]
+    paths: ["pipeline/**", "frontend/**", ".github/workflows/ci.yml"]
   pull_request:
-    paths: ["pipeline/**", ".github/workflows/ci.yml"]
+    paths: ["pipeline/**", "frontend/**", ".github/workflows/ci.yml"]
 
 permissions:
   contents: read
@@ -28,3 +29,20 @@ jobs:
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync mypy .
       - run: uv run --no-sync pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
