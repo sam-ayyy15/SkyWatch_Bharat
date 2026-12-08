@@ -21,10 +21,10 @@ export function ChartCard({ title, subtitle, chart, table, action, className }: 
         </div>
       }>
       {view === "chart" ? chart : (
-        <div className="max-h-80 overflow-auto rounded-md border">
+        <div className="max-h-80 overflow-auto border-y rule-ink">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-muted">
-              <tr>{table.columns.map((c, i) => <th key={c} scope="col" className={cn("px-3 py-2 text-left text-xs font-medium text-muted-foreground", i > 0 && "text-right")}>{c}</th>)}</tr>
+            <thead className="sticky top-0 bg-background">
+              <tr className="border-b rule-ink">{table.columns.map((c, i) => <th key={c} scope="col" className={cn("kicker px-3 py-2 text-left text-[11px] text-muted-foreground", i > 0 && "text-right")}>{c}</th>)}</tr>
             </thead>
             <tbody>
               {table.rows.map((r, i) => (
@@ -49,11 +49,11 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   className?: string
 }) {
   return (
-    <div role="group" aria-label={label} className={cn("inline-flex flex-wrap rounded-md border bg-muted p-0.5", className)}>
+    <div role="group" aria-label={label} className={cn("inline-flex flex-wrap border rule-ink", className)}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors duration-150",
-            value === o.value ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border)]" : "text-muted-foreground hover:text-foreground")}>
+          className={cn("kicker border-r px-2.5 py-1 text-[11px] transition-colors duration-150 last:border-r-0 rule-ink",
+            value === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
           {o.label}
         </button>
       ))}

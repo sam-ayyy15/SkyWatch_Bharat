@@ -124,7 +124,7 @@ export default function StatusPage() {
     <Page title="Pipeline status"
       description={<>A scheduled job fetches every source three times a day (05:47, 13:47 and 21:47 IST), validates, normalises and de-duplicates the records, then stores them. Nothing here is real-time; each figure shows when it was last updated.</>}
       actions={status.data && (
-        <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+        <div className="flex items-center gap-3 border rule-ink bg-card px-4 py-3">
           <HeadIcon className={cn("size-6", allOk ? "text-[var(--ok)]" : "text-[var(--warn)]")} />
           <div>
             <p className="font-heading text-lg font-semibold leading-tight">{healthy} of {SOURCES.length} sources healthy</p>

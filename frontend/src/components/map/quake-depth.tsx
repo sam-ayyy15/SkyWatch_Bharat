@@ -220,7 +220,7 @@ export default function QuakeDepth({ depthKm, magnitude }: { depthKm: number; ma
             </span>
           ))}
           <span ref={(n) => { labels.current.hypo = n }} aria-hidden
-            className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-sm bg-popover px-1 py-0.5 text-[11px] font-semibold leading-none tabular shadow-sm [translate:14px_-50%]">
+            className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-sm bg-popover px-1 py-0.5 text-[11px] font-semibold leading-none tabular [translate:14px_-50%]">
             {depthKm.toFixed(0)} km
           </span>
         </div>

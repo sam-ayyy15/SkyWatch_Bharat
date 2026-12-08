@@ -23,16 +23,17 @@ const INDIA_BOUNDS: [[number, number], [number, number]] = [[55, 0], [110, 42]]
 
 /** Base-map colours in the site's warm neutrals, per theme. Keys match OpenFreeMap
  *  layer ids by prefix; anything unmatched keeps its stock colour. */
+// Newsprint: the base map is printed in the page's paper and ink tones.
 const PALETTE = {
   light: {
-    land: "#f3f2ef", water: "#d9d6d1", green: "#ebe9e4", urban: "#eceae6", road: "#e4e1dd", roadMajor: "#ffffff",
-    label: "#57534e", labelStrong: "#292524", halo: "#f3f2ef", waterLabel: "#78716c",
-    states: "rgba(87,83,78,0.35)", outline: "rgba(41,37,36,0.7)", focus: "#b45309",
+    land: "#ebe5d8", water: "#d3cab9", green: "#e3dccb", urban: "#e5dfd1", road: "#dcd4c4", roadMajor: "#f6f2ea",
+    label: "#57504a", labelStrong: "#191714", halo: "#ebe5d8", waterLabel: "#6f665c",
+    states: "rgba(25,23,20,0.3)", outline: "rgba(25,23,20,0.8)", focus: "#a64b07",
   },
   dark: {
-    land: "#1c1917", water: "#100e0d", green: "#201d1b", urban: "#211e1c", road: "#2a2623", roadMajor: "#34302c",
-    label: "#78716c", labelStrong: "#a8a29e", halo: "#151311", waterLabel: "#57534e",
-    states: "rgba(214,211,209,0.22)", outline: "rgba(231,229,228,0.6)", focus: "#e8915a",
+    land: "#1d1a17", water: "#110f0d", green: "#211e1a", urban: "#23201c", road: "#2c2824", roadMajor: "#36312b",
+    label: "#7d756a", labelStrong: "#b3ab9f", halo: "#171513", waterLabel: "#5b544b",
+    states: "rgba(237,231,219,0.22)", outline: "rgba(237,231,219,0.6)", focus: "#e8915a",
   },
 }
 

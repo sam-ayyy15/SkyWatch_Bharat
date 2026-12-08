@@ -1,6 +1,6 @@
 import { ExternalLink } from "lucide-react"
 import { AIR, HAZARDS } from "@/lib/hazards"
-import { Page } from "@/components/page"
+import { Page, SectionHead } from "@/components/page"
 import type { ReactNode } from "react"
 
 const SOURCES = [
@@ -46,12 +46,12 @@ const NOTES = [
 /** A label column beside the content on wide screens; stacked on narrow ones. */
 function Block({ id, title, intro, children }: { id: string; title: string; intro: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-6 border-t py-12 first:border-t-0 first:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
-      <div className="lg:sticky lg:top-24 lg:self-start">
-        <h2 id={id} className="text-2xl font-semibold">{title}</h2>
-        <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">{intro}</p>
+    <section aria-labelledby={id}>
+      <SectionHead id={id} title={title} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+        <p className="max-w-sm text-[15px] italic leading-relaxed text-muted-foreground lg:sticky lg:top-16 lg:self-start">{intro}</p>
+        <div className="max-w-3xl">{children}</div>
       </div>
-      <div className="max-w-3xl">{children}</div>
     </section>
   )
 }
@@ -65,8 +65,8 @@ export default function SourcesPage() {
           {SOURCES.map((s) => (
             <li key={s.name} className="py-6 first:pt-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 className="flex items-center gap-2 text-lg font-semibold">
-                  <span aria-hidden className="size-2.5 rounded-full" style={{ background: s.css }} />{s.name}
+                <h3 className="flex items-center gap-2 text-[1.35rem] font-bold">
+                  <span aria-hidden className="size-2.5" style={{ background: s.css }} />{s.name}
                 </h3>
                 <a href={s.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-[13px] text-primary hover:underline">
                   {s.url.replace(/^https:\/\//, "").replace(/\/$/, "")} <ExternalLink className="size-3.5" />
@@ -74,9 +74,9 @@ export default function SourcesPage() {
               </div>
               <p className="mt-2 max-w-prose leading-relaxed">{s.what}</p>
               <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[6rem_1fr]">
-                <dt className="text-muted-foreground">Updates</dt><dd>{s.cadence}</dd>
-                <dt className="text-muted-foreground">Kept</dt><dd>{s.kept}</dd>
-                <dt className="text-muted-foreground">Credit</dt><dd className="text-muted-foreground">{s.credit}</dd>
+                <dt className="kicker text-[11px] leading-5 text-muted-foreground">Updates</dt><dd>{s.cadence}</dd>
+                <dt className="kicker text-[11px] leading-5 text-muted-foreground">Kept</dt><dd>{s.kept}</dd>
+                <dt className="kicker text-[11px] leading-5 text-muted-foreground">Credit</dt><dd className="text-muted-foreground">{s.credit}</dd>
               </dl>
             </li>
           ))}
@@ -87,7 +87,7 @@ export default function SourcesPage() {
         <dl className="grid gap-x-10 gap-y-7 sm:grid-cols-2">
           {NOTES.map((n) => (
             <div key={n.t}>
-              <dt className="font-semibold">{n.t}</dt>
+              <dt className="font-heading text-[1.15rem] font-bold">{n.t}</dt>
               <dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{n.d}</dd>
             </div>
           ))}

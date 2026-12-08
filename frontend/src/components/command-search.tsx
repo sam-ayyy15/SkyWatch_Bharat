@@ -71,7 +71,7 @@ export function CommandSearch() {
       </button>
       <dialog ref={dialog} onClose={() => setOpen(false)} aria-label="Search"
         onClick={(e) => { if (e.target === dialog.current) setOpen(false) }}
-        className="search-dialog m-0 mx-auto mt-[12vh] w-[min(600px,calc(100%-1.5rem))] max-w-none overflow-hidden rounded-xl border bg-popover p-0 text-popover-foreground shadow-lg">
+        className="search-dialog m-0 mx-auto mt-[12vh] w-[min(600px,calc(100%-1.5rem))] max-w-none overflow-hidden border-2 rule-ink bg-popover p-0 text-popover-foreground">
         {open && <Palette onDone={() => setOpen(false)} />}
       </dialog>
     </>

@@ -177,14 +177,14 @@ export default function MapPage() {
         focus={selected ? [selected.longitude, selected.latitude] : null}
       >
         {failed.length > 0 && !loading && (
-          <div role="alert" className="absolute left-1/2 top-3 z-20 flex w-[min(460px,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded-md border border-destructive/40 bg-card px-3 py-2.5 text-[13px] shadow-sm max-sm:top-16">
+          <div role="alert" className="absolute left-1/2 top-3 z-20 flex w-[min(460px,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded-md border border-destructive/40 bg-card px-3 py-2.5 text-[13px] max-sm:top-16">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
             <p className="flex-1">Could not load {failed.join(" or ")}. Those layers are empty until the data loads.</p>
             <button type="button" onClick={retryFailed} className="shrink-0 rounded-md border bg-background px-2.5 py-1 text-xs font-medium transition-colors duration-150 hover:bg-accent">Try again</button>
           </div>
         )}
         {loading && (
-          <div role="status" className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-xs shadow-sm">
+          <div role="status" className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 border rule-ink bg-card px-3 py-1.5 text-xs">
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Loading map data…
           </div>
         )}
@@ -192,10 +192,10 @@ export default function MapPage() {
 
       {/* Layer panel */}
       <section aria-label="Map layers"
-        className={cn("absolute left-3 top-3 z-10 w-[min(292px,calc(100%-1.5rem))] rounded-lg border bg-card shadow-sm", selected && "max-sm:hidden")}>
+        className={cn("absolute left-3 top-3 z-10 w-[min(292px,calc(100%-1.5rem))] border rule-ink bg-card", selected && "max-sm:hidden")}>
         <button type="button" onClick={() => setPanelOpen((v) => !v)} aria-expanded={panelOpen} aria-controls="layer-panel"
           className="flex w-full items-center gap-2 px-4 py-3 text-left">
-          <span className="font-heading text-[15px] font-semibold">Layers</span>
+          <span className="kicker text-[13px]">Layers</span>
           <span className="ml-auto text-xs text-muted-foreground">last {days} day{days > 1 ? "s" : ""}</span>
           <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-150", !panelOpen && "-rotate-90")} />
         </button>
@@ -254,7 +254,7 @@ export default function MapPage() {
       {/* Legends */}
       <div className="pointer-events-none absolute right-3 top-3 z-10 hidden flex-col items-end gap-2 sm:flex">
         {visible.air && (
-          <div className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-[11px] shadow-sm">
+          <div className="pointer-events-auto border rule-ink bg-card px-3 py-2 text-[11px]">
             <p className="mb-1.5 font-medium">{POLLUTANTS[pollutant].short} band, CPCB (indicative)</p>
             <div className="flex overflow-hidden rounded-sm">
               {BANDS.map((b) => (
@@ -264,7 +264,7 @@ export default function MapPage() {
           </div>
         )}
         {visible.fires && (
-          <div className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-[11px] shadow-sm">
+          <div className="pointer-events-auto border rule-ink bg-card px-3 py-2 text-[11px]">
             <p className="mb-1.5 font-medium">Fire radiative power</p>
             <div className="h-2 w-44 rounded-sm" style={{ background: "linear-gradient(90deg,#ffeca0,#ffc457,#ff9130,#f45c20,#d63031,#96143c)" }} />
             <div className="mt-1 flex justify-between text-muted-foreground"><span>Low</span><span>High</span></div>
@@ -278,7 +278,7 @@ export default function MapPage() {
       </div>
 
       {focusState && !selected && (
-        <div className="absolute bottom-28 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-md border bg-card py-1 pl-3 pr-1 text-sm shadow-sm sm:bottom-32">
+        <div className="absolute bottom-28 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 border rule-ink bg-card py-1 pl-3 pr-1 text-sm sm:bottom-32">
           <Link to={`/state/${stateSlug(focusState)}`} viewTransition className="flex items-center gap-1.5 py-1 font-medium hover:underline">
             {focusState}: state profile <ArrowRight className="size-4" />
           </Link>

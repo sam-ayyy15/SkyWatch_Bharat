@@ -1,14 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/playfair-display";
+@import "@fontsource-variable/oswald";
+@import "@fontsource-variable/source-serif-4/opsz.css";
+@import "@fontsource-variable/source-serif-4/opsz-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    /* A newspaper's three voices: a high-contrast serif for mastheads and headlines,
+       condensed capitals for kickers and splash heads, a text serif for reading. */
+    --font-heading: 'Playfair Display Variable', Georgia, 'Times New Roman', serif;
+    --font-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+    --font-sans: 'Source Serif 4 Variable', Georgia, 'Times New Roman', serif;
     --color-fire: var(--fire);
     --color-quake: var(--quake);
     --color-flood: var(--flood);
@@ -47,80 +52,82 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+    --radius-sm: 0px;
+    --radius-md: 0px;
+    --radius-lg: 0px;
+    --radius-xl: 0px;
+    --radius-2xl: 0px;
+    --radius-3xl: 0px;
+    --radius-4xl: 0px;
 }
 
-/* Warm neutrals, one brand hue (clay #B45309: the skill's domain table puts
-   "safety, urgency, alerts" first), hazard colours reserved for data. Every text pair
-   is checked: light text 16.7:1, muted 7.3:1, clay 4.8:1; dark text 16.3:1, muted
-   6.8:1, clay 7.0:1. */
+/* Newsprint: cream paper, black ink, one spot colour (clay). Hazard colours are kept
+   for data only. Checked pairs: ink on paper 15.6:1, muted ink 6.9:1, clay 5.0:1,
+   white on clay 5.6:1; night edition ink 14.8:1, muted 6.9:1, clay 7.5:1. */
 :root {
-    --background: #fafaf9;
-    --foreground: #1c1917;
-    --card: #ffffff;
-    --card-foreground: #1c1917;
-    --popover: #ffffff;
-    --popover-foreground: #1c1917;
-    --primary: #b45309;
+    --background: #f3efe6;
+    --foreground: #191714;
+    --card: #f8f5ee;
+    --card-foreground: #191714;
+    --popover: #f8f5ee;
+    --popover-foreground: #191714;
+    --primary: #a64b07;
     --primary-foreground: #ffffff;
-    --secondary: #f5f5f4;
-    --secondary-foreground: #1c1917;
-    --muted: #f5f5f4;
-    --muted-foreground: #57534e;
-    --accent: #f5f5f4;
-    --accent-foreground: #1c1917;
+    --secondary: #e9e2d4;
+    --secondary-foreground: #191714;
+    --muted: #e9e2d4;
+    --muted-foreground: #57504a;
+    --accent: #e6dfd0;
+    --accent-foreground: #191714;
     --destructive: #b91c1c;
-    --border: #e7e5e4;
-    --input: #d6d3d1;
-    --ring: #b45309;
+    --border: #cfc6b6;
+    --input: #b9af9e;
+    --ring: #a64b07;
+    --rule: #191714;
     --chart-1: #257de0;
     --chart-2: #f47230;
     --chart-3: #00b894;
     --chart-4: #f2a600;
     --chart-5: #ee7fac;
-    --radius: 0.5rem;
+    --radius: 0rem;
     --fire: #f47230;
     --quake: #e24d8b;
     --flood: #257de0;
     --cyclone: #00a888;
     --air: #4d7c0f;
     --ok: #15803d;
-    --warn: #b45309;
-    --sidebar: #fafaf9;
-    --sidebar-foreground: #1c1917;
-    --sidebar-primary: #b45309;
+    --warn: #a64b07;
+    --sidebar: #f3efe6;
+    --sidebar-foreground: #191714;
+    --sidebar-primary: #a64b07;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f5f5f4;
-    --sidebar-accent-foreground: #1c1917;
-    --sidebar-border: #e7e5e4;
-    --sidebar-ring: #b45309;
+    --sidebar-accent: #e9e2d4;
+    --sidebar-accent-foreground: #191714;
+    --sidebar-border: #cfc6b6;
+    --sidebar-ring: #a64b07;
 }
 
+/* The night edition. */
 .dark {
-    --background: #151311;
-    --foreground: #f2f0ee;
-    --card: #1e1b19;
-    --card-foreground: #f2f0ee;
-    --popover: #1e1b19;
-    --popover-foreground: #f2f0ee;
+    --background: #171513;
+    --foreground: #ede7db;
+    --card: #1f1c19;
+    --card-foreground: #ede7db;
+    --popover: #1f1c19;
+    --popover-foreground: #ede7db;
     --primary: #e8915a;
-    --primary-foreground: #151311;
-    --secondary: #26221f;
-    --secondary-foreground: #f2f0ee;
-    --muted: #26221f;
-    --muted-foreground: #a8a29e;
-    --accent: #2b2724;
-    --accent-foreground: #f2f0ee;
+    --primary-foreground: #171513;
+    --secondary: #27231f;
+    --secondary-foreground: #ede7db;
+    --muted: #27231f;
+    --muted-foreground: #a69e92;
+    --accent: #2c2823;
+    --accent-foreground: #ede7db;
     --destructive: #f87171;
-    --border: #34302c;
-    --input: #44403c;
+    --border: #3b362f;
+    --input: #4b453c;
     --ring: #e8915a;
+    --rule: #ede7db;
     --chart-1: #338ced;
     --chart-2: #e76624;
     --chart-3: #00a888;
@@ -133,13 +140,13 @@
     --air: #84cc16;
     --ok: #4ade80;
     --warn: #e8915a;
-    --sidebar: #151311;
-    --sidebar-foreground: #f2f0ee;
+    --sidebar: #171513;
+    --sidebar-foreground: #ede7db;
     --sidebar-primary: #e8915a;
-    --sidebar-primary-foreground: #151311;
-    --sidebar-accent: #26221f;
-    --sidebar-accent-foreground: #f2f0ee;
-    --sidebar-border: #34302c;
+    --sidebar-primary-foreground: #171513;
+    --sidebar-accent: #27231f;
+    --sidebar-accent-foreground: #ede7db;
+    --sidebar-border: #3b362f;
     --sidebar-ring: #e8915a;
 }
 
@@ -161,7 +168,10 @@
   h1, h2, h3 {
     @apply font-heading;
     text-wrap: balance;
+    font-optical-sizing: auto;
+    font-variant-numeric: lining-nums;
   }
+  .font-heading { font-variant-numeric: lining-nums; }
   p { text-wrap: pretty; }
   a, button, [role="switch"], select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -169,15 +179,30 @@
 
 @layer utilities {
   /* Numbers that line up in tables and figures. */
-  .tabular { font-variant-numeric: tabular-nums; }
+  .tabular { font-variant-numeric: tabular-nums lining-nums; }
+  /* Kicker: condensed capitals for section labels, dates and bylines. */
+  .kicker { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 500; }
+  /* Newspaper rules: a heavy-over-light double rule and a single ink rule. */
+  .rule-double { border-top: 4px double var(--rule); }
+  .rule-double-b { border-bottom: 4px double var(--rule); }
+  .rule-ink { border-color: var(--rule); }
+  /* A drop cap on the first letter of a story. */
+  .dropcap::first-letter {
+    font-family: var(--font-heading); font-weight: 700; float: left;
+    font-size: 3.6em; line-height: 0.78; margin: 0.08em 0.1em 0 0; color: var(--foreground);
+  }
+  /* Justified column text, hyphenated like print. */
+  .newsprint { text-align: justify; hyphens: auto; }
 }
 
 /* MapLibre controls follow the theme: solid, bordered, no blur. */
-.maplibregl-ctrl-group { border-radius: 6px !important; overflow: hidden; box-shadow: none !important; border: 1px solid var(--border); }
+.maplibregl-ctrl-group { border-radius: 0 !important; overflow: hidden; box-shadow: none !important; border: 1px solid var(--rule); background: var(--card) !important; }
 .dark .maplibregl-ctrl-group { background: var(--card) !important; }
 .dark .maplibregl-ctrl-group button { filter: invert(1); }
 .dark .maplibregl-ctrl-group button + button { border-top-color: var(--border) !important; }
 .maplibregl-ctrl-attrib { font-size: 10px; }
+.maplibregl-ctrl-attrib.maplibregl-compact { border-radius: 0 !important; background: var(--background) !important; color: var(--muted-foreground); }
+.maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 2px 28px 2px 8px; }
 .dark .maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--card) 88%, transparent) !important; color: var(--muted-foreground); }
 .dark .maplibregl-ctrl-attrib a { color: var(--foreground); }
 
@@ -192,11 +217,12 @@
 .timeline-range::-moz-range-thumb {
   width: 3px; height: 32px; border: 0; border-radius: 1px; background: var(--foreground); box-shadow: 0 0 0 2px var(--card);
 }
-.timeline-range:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
+.timeline-range:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 
 /* Page transitions (React Router + the View Transitions API): the page content
    crossfades while the header stays put. Browsers without the API just switch. */
-header.sticky { view-transition-name: site-header; }
+#masthead { view-transition-name: masthead; }
+.sections-bar { view-transition-name: sections-bar; }
 ::view-transition-old(root) { animation: vt-out 120ms ease-in both; }
 ::view-transition-new(root) { animation: vt-in 200ms ease-out both; }
 @keyframes vt-out { to { opacity: 0; } }
@@ -212,3 +238,10 @@ header.sticky { view-transition-name: site-header; }
   ::view-transition-old(root), ::view-transition-new(root),
   ::view-transition-group(*), .search-dialog[open], .search-dialog[open]::backdrop { animation: none; }
 }
+
+/* Section numbers count up down the page: 01, 02, 03. */
+.news-sections { counter-reset: news-section; }
+.news-sections .section-head { counter-increment: news-section; }
+.news-sections .section-no::before { content: counter(news-section, decimal-leading-zero); }
+/* The page header already ends in a double rule. */
+.news-sections > section:first-child > .section-head { border-top: 0; padding-top: 0; }

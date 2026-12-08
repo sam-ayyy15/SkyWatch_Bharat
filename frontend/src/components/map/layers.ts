@@ -305,7 +305,7 @@ const box = (html: string) => ({
   style: {
     background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)",
     borderRadius: "6px", padding: "8px 10px", fontSize: "12px", lineHeight: "1.45",
-    boxShadow: "0 4px 12px rgba(0,0,0,0.12)", maxWidth: "260px", fontFamily: "Inter Variable, sans-serif",
+    maxWidth: "260px", fontFamily: "'Source Serif 4 Variable', Georgia, serif",
   },
 })
 

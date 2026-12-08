@@ -33,7 +33,7 @@ export function baseOption(dark: boolean): EChartsCoreOption {
   const t = chartTheme(dark)
   return {
     backgroundColor: "transparent",
-    textStyle: { fontFamily: "Inter Variable, system-ui, sans-serif", color: t.text },
+    textStyle: { fontFamily: "'Source Serif 4 Variable', Georgia, serif", color: t.text },
     animationDuration: 700,
     animationEasing: "cubicOut",
     tooltip: {

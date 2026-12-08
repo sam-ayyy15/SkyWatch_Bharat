@@ -189,6 +189,12 @@ copy of the storm, which the pipeline links to the GDACS record (`duplicate_of`)
 Page changes crossfade with the View Transitions API. All motion is skipped under
 `prefers-reduced-motion`.
 
+The dashboard is laid out like a newspaper: a masthead with the IST date and an issue
+number (the day of the year), numbered sections, ruled columns, drop caps and
+pull-quotes, in cream newsprint with a clay accent and a dark "night edition". Type is
+Playfair Display for headlines, Oswald for labels and Source Serif 4 for text (all SIL
+Open Font License, self-hosted through Fontsource). Hazard colours are kept for data only.
+
 Pollutant values are concentrations with units. A CPCB AQI is shown only when a
 station has 24-hour averages from at least 16 hourly values for three or more
 pollutants (one of them PM2.5 or PM10); with readings fetched three times a day that

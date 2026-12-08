@@ -48,7 +48,7 @@ export function EventPanel({ event, onClose }: { event: EventRow | null; onClose
           initial={reduce ? false : { opacity: 0, x: 12 }}
           animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: "easeOut" } }}
           exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 8, transition: { duration: 0.15, ease: "easeIn" } }}
-          className="absolute right-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] overflow-y-auto rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
+          className="absolute right-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] overflow-y-auto border-2 rule-ink bg-popover p-5 text-popover-foreground outline-none"
         >
           <EventBody event={event} onClose={onClose} />
         </motion.aside>
@@ -65,10 +65,10 @@ export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: ()
     <div>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-            <span aria-hidden className="size-2.5 rounded-full" style={{ background: meta.css }} />{meta.label} · {e.source}
+          <p className="kicker flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span aria-hidden className="size-2.5" style={{ background: meta.css }} />{meta.label} · {e.source}
           </p>
-          <h2 className="mt-1 text-lg font-semibold leading-snug">{e.title}</h2>
+          <h2 className="mt-1 text-[1.35rem] font-bold leading-tight">{e.title}</h2>
         </div>
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close details" className="-mr-2 -mt-2 grid size-9 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground">

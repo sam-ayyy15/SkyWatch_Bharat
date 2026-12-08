@@ -24,10 +24,10 @@ function StatePicker({ current }: { current: string }) {
   const { states } = useStates()
   const navigate = useNavigate()
   return (
-    <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-      <span>State</span>
+    <label className="kicker flex items-center gap-2 text-[11px] text-muted-foreground">
+      <span>Other states</span>
       <select value={current} onChange={(e) => navigate(`/state/${e.target.value}`, { viewTransition: true })}
-        className="h-9 max-w-[16rem] rounded-md border bg-background px-2 text-sm text-foreground">
+        className="h-9 max-w-[16rem] border rule-ink bg-background px-2 font-sans text-sm normal-case tracking-normal text-foreground">
         {states.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
       </select>
     </label>
@@ -66,9 +66,9 @@ function EventList({ events }: { events: EventRow[] }) {
         return (
           <li key={e.id}>
             <Link to={eventHref(e)} viewTransition className="group flex items-start gap-3 py-3 transition-colors duration-150 hover:bg-accent sm:-mx-2 sm:px-2">
-              <span aria-hidden className="mt-1.5 size-2.5 shrink-0 rounded-full" style={{ background: meta.css }} />
+              <span aria-hidden className="mt-1.5 size-2.5 shrink-0" style={{ background: meta.css }} />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium group-hover:underline">{e.title}</span>
+                <span className="block font-heading text-[16px] font-bold leading-snug group-hover:underline">{e.title}</span>
                 <span className="mt-0.5 block text-[13px] text-muted-foreground">
                   {meta.label}{e.district ? ` · ${e.district}` : ""} · {fmtDateTime(e.started_at)} · {e.source}
                 </span>
@@ -99,7 +99,7 @@ function CityAir({ rows }: { rows: { city: string; stations: number; pm25?: numb
     <div className="relative overflow-x-auto">
       <table className="w-full min-w-[420px] text-sm">
         <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
+          <tr className="border-b-2 rule-ink text-left text-xs italic text-muted-foreground">
             <th scope="col" className="py-2 font-medium">City</th>
             {(["pm25", "pm10", "no2"] as const).map((p) => <th key={p} scope="col" className="py-2 text-right font-medium">{POLLUTANTS[p].short}, {POLLUTANTS[p].unit}</th>)}
           </tr>
@@ -107,7 +107,7 @@ function CityAir({ rows }: { rows: { city: string; stations: number; pm25?: numb
         <tbody>
           {rows.map((r) => (
             <tr key={r.city} className="border-b last:border-0">
-              <td className="py-2.5 pr-3"><span className="font-medium">{r.city}</span><span className="ml-2 text-[13px] text-muted-foreground">{r.stations} station{r.stations > 1 ? "s" : ""}</span></td>
+              <td className="py-2.5 pr-3"><span className="font-bold">{r.city}</span><span className="ml-2 text-[13px] italic text-muted-foreground">{r.stations} station{r.stations > 1 ? "s" : ""}</span></td>
               <td className="py-2.5 text-right">{cell("pm25", r.pm25)}</td>
               <td className="py-2.5 text-right">{cell("pm10", r.pm10)}</td>
               <td className="py-2.5 text-right">{cell("no2", r.no2)}</td>
@@ -168,8 +168,8 @@ export default function StatePage() {
       <div className="grid min-h-[60dvh] place-items-center px-4 text-center">
         <div>
           <p className="text-sm text-muted-foreground">Not found</p>
-          <h1 className="mt-2 text-3xl font-semibold">No state or union territory called “{slug}”</h1>
-          <Link to="/map" className="mt-6 inline-block rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Pick one on the map</Link>
+          <h1 className="mt-2 text-4xl font-black">No state or union territory called “{slug}”</h1>
+          <Link to="/map" className="kicker mt-6 inline-block bg-primary px-4 py-2.5 text-[12px] text-primary-foreground hover:bg-primary/90">Pick one on the map</Link>
         </div>
       </div>
     )
@@ -182,14 +182,20 @@ export default function StatePage() {
   const stations = aqi.data ? air.reduce((n, c) => n + c.stations, 0) : undefined
 
   return (
-    <div>
-      <header className="border-b">
-        <div className="mx-auto grid max-w-[1440px] gap-6 px-4 pb-8 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
+      <header className="rule-double-b">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b py-2">
+          <p className="kicker flex items-center gap-2 text-[12px] text-primary">
+            <span className="inline-grid min-w-5 place-items-center bg-primary px-1 leading-5 text-primary-foreground tabular">3</span>
+            Analytics · State profile
+          </p>
+          <StatePicker current={slug} />
+        </div>
+        <div className="grid gap-6 pb-7 pt-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
           <div>
-            <StatePicker current={slug} />
-            <h1 className="mt-4 text-3xl font-semibold leading-tight sm:text-5xl">{name || <Skeleton className="h-12 w-72" />}</h1>
+            <h1 className="text-[2.75rem] font-black leading-[1.02] sm:text-7xl">{name || <Skeleton className="h-14 w-72" />}</h1>
             {fires.data && events.data && name && (
-              <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-muted-foreground">
+              <p className="mt-4 max-w-[62ch] text-[17px] italic leading-relaxed text-muted-foreground">
                 {fmtNumber(stateFires.length)} fire hotspot{stateFires.length === 1 ? "" : "s"} in the last 7 days ({fmtNumber(fire24)} in the last 24 hours),
                 {" "}{quakes30.length} earthquake{quakes30.length === 1 ? "" : "s"} in the past 30 days
                 {open.length ? `, and ${open.length} open alert${open.length === 1 ? "" : "s"}` : ""}.
@@ -199,23 +205,23 @@ export default function StatePage() {
           {info && (
             <div className="flex flex-wrap gap-2">
               <ShareButton url={shareUrl("state", slug)} title={`${name}: hazards and air pollution`} />
-              <Link to={`/map?state=${slug}`} viewTransition className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-[13px] font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90">
-                Explore on the map <ArrowRight className="size-4" />
+              <Link to={`/map?state=${slug}`} viewTransition className="kicker inline-flex items-center gap-2 bg-primary px-4 py-2 text-[12px] text-primary-foreground transition-colors duration-150 hover:bg-primary/90">
+                Explore on the map, page 2 <ArrowRight className="size-4" />
               </Link>
             </div>
           )}
         </div>
       </header>
 
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
+      <div className="news-sections">
         <div className="grid gap-8 py-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <figure>
-            <div className="overflow-hidden rounded-lg border">
+            <div className="overflow-hidden border rule-ink">
               <MapView layers={layers} interactive={false} bounds={info?.bounds ?? null} highlightState={name || null} className="h-[340px] w-full sm:h-[460px]" />
             </div>
-            <figcaption className="mt-3 text-[13px] text-muted-foreground">Fire hotspots from the last 7 days, and events from the last 90, inside {name || "the state"}.</figcaption>
+            <figcaption className="mt-2 border-b pb-2 text-[13px] italic text-muted-foreground">Fire hotspots from the last 7 days, and events from the last 90, inside {name || "the state"}.</figcaption>
           </figure>
-          <dl className="divide-y self-start border-y">
+          <dl className="divide-y self-start border-y-2 rule-ink">
             <Figure className="sm:px-0" label="Fire hotspots, 7 days" value={fires.data ? stateFires.length : undefined} swatch={HAZARDS.fire.css}
               spark={spark} sparkLabel="Hotspots per day over the last 14 days" hint="NASA FIRMS, VIIRS NOAA-20" />
             <Figure className="sm:px-0" label="Earthquakes, 30 days" value={events.data ? quakes30.length : undefined} swatch={HAZARDS.earthquake.css} hint="USGS" />

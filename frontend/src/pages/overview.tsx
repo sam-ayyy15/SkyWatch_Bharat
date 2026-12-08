@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
+import { AlertTriangle, CheckCircle2 } from "lucide-react"
 import { useAqiLatest, useEvents, useEventsDaily, useFirePoints, useSourceStatus, type EventRow } from "@/lib/api"
 import { HAZARDS } from "@/lib/hazards"
 import { eventHref, placeOf } from "@/lib/events"
@@ -16,14 +16,15 @@ import { cn } from "@/lib/utils"
 
 const DAY = 86400
 const IST = "Asia/Kolkata"
-const longDate = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long", year: "numeric" })
 const dayHead = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "short", day: "numeric", month: "short" })
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: IST, hour: "2-digit", minute: "2-digit", hour12: false })
 
-/** The page's headline is the data: what the last day looked like. */
-function Brief() {
+const filed = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+
+/** The lead story: the headline is the data, what the last day looked like. */
+function Lead() {
   const fires = useFirePoints(7)
-  const events = useEvents()
+  const status = useSourceStatus()
   const [now] = useState(() => Date.now())
   const t = now / 1000
 
@@ -33,38 +34,40 @@ function Brief() {
     for (const f of recent ?? []) if (f[4]) by.set(f[4], (by.get(f[4]) ?? 0) + 1)
     return [...by.entries()].sort((a, b) => b[1] - a[1])[0]
   }, [recent])
-  const quakes = (events.data ?? []).filter((e) => e.category === "earthquake" && t - new Date(e.started_at).getTime() / 1000 < 30 * DAY)
-  const strongest = quakes.reduce((m, e) => Math.max(m, e.severity_value ?? 0), 0)
-  const alerts = (events.data ?? []).filter((e) => e.status === "open" && ["flood", "cyclone", "storm", "drought"].includes(e.category)).length
+  const firms = status.data?.find((s) => s.source === "FIRMS")?.last_success_at
 
   return (
-    <header className="border-b">
-      <div className="mx-auto grid max-w-[1440px] gap-8 px-4 pb-10 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-        <div>
-          <p className="text-[13px] text-muted-foreground">
-            <time dateTime={new Date(now).toISOString()}>{longDate.format(now)}</time> · India hazard brief
-          </p>
-          <h1 className="mt-3 max-w-[22ch] text-[2.25rem] font-semibold leading-[1.1] sm:text-5xl">
-            {recent ? (
-              <>
-                {fmtNumber(recent.length)} fire hotspot{recent.length === 1 ? "" : "s"} in the last 24 hours
-                {topState ? <>, the most in <span className="text-primary">{topState[0]}</span>.</> : "."}
-              </>
-            ) : fires.error ? "India’s fires, earthquakes, floods, cyclones and air pollution." : <Skeleton className="h-24 w-full max-w-xl" />}
-          </h1>
-          {events.data && (
-            <p className="mt-4 max-w-prose text-[15px] leading-relaxed text-muted-foreground">
-              {quakes.length} earthquake{quakes.length === 1 ? "" : "s"} in or near India in the past 30 days
-              {strongest ? ` (strongest M${strongest.toFixed(1)})` : ""}, and {alerts} open flood, cyclone or drought alert{alerts === 1 ? "" : "s"}.
-              Satellite and agency data, fetched three times a day.
-            </p>
-          )}
-        </div>
-        <Link to="/map" className="inline-flex items-center gap-2 self-start rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors duration-150 hover:bg-primary/90 lg:self-end">
-          Open the full map <ArrowRight className="size-4" />
-        </Link>
-      </div>
+    <header className="pt-8">
+      <p className="kicker text-[12px] text-primary">Lead story · Fire</p>
+      <h1 className="mt-2 max-w-[24ch] text-[2.4rem] font-black leading-[1.02] sm:text-[3.6rem] lg:text-[4.25rem]">
+        {recent ? (
+          <>
+            {fmtNumber(recent.length)} fire hotspot{recent.length === 1 ? "" : "s"} in the last 24 hours
+            {topState ? <>, the most in <span className="text-primary">{topState[0]}</span></> : ""}
+          </>
+        ) : fires.error ? "India’s fires, earthquakes, floods, cyclones and air pollution" : <Skeleton className="h-28 w-full max-w-2xl" />}
+      </h1>
+      <p className="kicker mt-4 border-y py-1.5 text-[11px] text-muted-foreground">
+        NASA FIRMS satellite detections{firms ? <> · filed {filed.format(new Date(firms))} IST</> : null} · not real-time
+      </p>
     </header>
+  )
+}
+
+/** The first paragraph of the front page, with a drop cap. */
+function LeadParagraph() {
+  const events = useEvents()
+  const [now] = useState(() => Date.now() / 1000)
+  if (!events.data) return <Skeleton className="h-24 w-full" />
+  const quakes = events.data.filter((e) => e.category === "earthquake" && now - new Date(e.started_at).getTime() / 1000 < 30 * DAY)
+  const strongest = quakes.reduce((m, e) => Math.max(m, e.severity_value ?? 0), 0)
+  const alerts = events.data.filter((e) => e.status === "open" && ["flood", "cyclone", "storm", "drought"].includes(e.category)).length
+  return (
+    <p className="dropcap newsprint text-[16px] leading-[1.55]">
+      {quakes.length} earthquake{quakes.length === 1 ? " was" : "s were"} recorded in or near India in the past 30 days
+      {strongest ? `, the strongest of magnitude ${strongest.toFixed(1)}` : ""}, and {alerts} flood, cyclone or drought alert{alerts === 1 ? " is" : "s are"} still open.
+      The figures come from satellites and public agencies, fetched three times a day, and every hotspot, quake and alert on these pages links back to its source.
+    </p>
   )
 }
 
@@ -81,11 +84,17 @@ function PreviewMap() {
 
   return (
     <figure className="flex flex-col">
-      <div className="relative overflow-hidden rounded-lg border">
-        <MapView layers={layers} interactive={false} className="h-[420px] w-full sm:h-[560px]" />
+      <div className="relative overflow-hidden border rule-ink">
+        <MapView layers={layers} interactive={false} className="h-[400px] w-full sm:h-[540px]" />
+        <Link to="/map" viewTransition className="absolute left-0 top-0 bg-foreground px-4 py-3 text-background transition-colors duration-150 hover:bg-primary hover:text-primary-foreground">
+          <span className="block font-display text-[2.4rem] font-bold uppercase leading-[0.95] tabular sm:text-[3.25rem]">
+            {fires.data ? fmtNumber(fires.data.length) : "…"}
+          </span>
+          <span className="block font-display text-[15px] font-medium uppercase tracking-[0.06em] sm:text-lg">Fire hotspots, 7 days</span>
+        </Link>
       </div>
-      <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-6 rounded-sm" style={{ background: "linear-gradient(90deg,#ffc457,#f45c20,#96143c)" }} />Fire hotspots, 7 days</span>
+      <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2 text-[13px] italic text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-6" style={{ background: "linear-gradient(90deg,#ffc457,#f45c20,#96143c)" }} />Fire hotspots, 7 days</span>
         {(["earthquake", "flood", "cyclone"] as const).map((c) => (
           <span key={c} className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full" style={{ background: HAZARDS[c].css }} />{HAZARDS[c].plural}, 60 days</span>
         ))}
@@ -99,7 +108,7 @@ function EventLog() {
   const { data, isLoading, error, refetch } = useEvents()
   const groups = useMemo(() => {
     const out: { day: string; rows: EventRow[] }[] = []
-    for (const e of (data ?? []).slice(0, 12)) {
+    for (const e of (data ?? []).slice(0, 7)) {
       const day = dayHead.format(new Date(e.started_at))
       if (out.at(-1)?.day === day) out.at(-1)!.rows.push(e)
       else out.push({ day, rows: [e] })
@@ -109,30 +118,29 @@ function EventLog() {
 
   return (
     <section aria-labelledby="log-h" className="flex min-h-0 flex-col">
-      <div className="flex items-baseline justify-between border-b pb-3">
-        <h2 id="log-h" className="text-lg font-semibold">Latest events</h2>
-        <span className="text-[13px] text-muted-foreground">Times in IST</span>
+      <div className="flex items-baseline justify-between border-b-2 rule-ink pb-1.5">
+        <h2 id="log-h" className="kicker text-[15px]">Latest events</h2>
+        <span className="text-[12px] italic text-muted-foreground">Times in IST</span>
       </div>
       {error ? <div className="pt-4"><ErrorNote error={error} retry={() => refetch()} /></div> : (
-        <div className="min-h-0 flex-1 overflow-y-auto lg:max-h-[560px]">
+        <div>
           {isLoading && Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="mt-3 h-10 w-full" />)}
           {groups.map((g) => (
             <div key={g.day}>
-              <h3 className="sticky top-0 bg-background pb-1 pt-4 font-sans text-xs font-medium text-muted-foreground">{g.day}</h3>
-              <ol>
+              <h3 className="kicker border-b pb-1 pt-3 font-display text-[11px] text-muted-foreground">{g.day}</h3>
+              <ol className="divide-y">
                 {g.rows.map((e) => {
                   const meta = HAZARDS[e.category]
                   return (
                     <li key={e.id}>
-                      <Link to={eventHref(e)} viewTransition
-                        className="group grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 rounded-md py-2 transition-colors duration-150 hover:bg-accent sm:-mx-2 sm:px-2">
-                        <span className="tabular pt-px text-[13px] text-muted-foreground">{clock.format(new Date(e.started_at))}</span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium leading-snug group-hover:underline">{e.title}</span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                            <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: meta.css }} />
-                            <span className="truncate">{meta.label} · {placeOf(e)} · {e.source}{e.status === "open" && e.category !== "earthquake" ? " · ongoing" : ""}</span>
-                          </span>
+                      <Link to={eventHref(e)} viewTransition className="group block py-2.5 transition-colors duration-150 hover:bg-accent">
+                        <span className="kicker flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <span aria-hidden className="size-2 shrink-0" style={{ background: meta.css }} />
+                          {meta.label} · <span className="tabular">{clock.format(new Date(e.started_at))}</span>
+                        </span>
+                        <span className="mt-1 block font-heading text-[17px] font-bold leading-snug group-hover:underline">{e.title}</span>
+                        <span className="mt-0.5 block truncate text-[13px] italic text-muted-foreground">
+                          {placeOf(e)} · {e.source}{e.status === "open" && e.category !== "earthquake" ? " · ongoing" : ""}
                         </span>
                       </Link>
                     </li>
@@ -141,6 +149,9 @@ function EventLog() {
               </ol>
             </div>
           ))}
+          <Link to="/map?days=30" viewTransition className="kicker mt-3 flex items-center justify-between border-t-2 rule-ink pt-2 text-[12px] text-primary hover:underline">
+            Every event on the map <span>Page 2</span>
+          </Link>
         </div>
       )}
     </section>
@@ -171,7 +182,7 @@ function Figures() {
   const cities = aqi.data ? new Set(aqi.data.map((r) => r.city).filter(Boolean)).size : 0
 
   return (
-    <dl className="grid border-y sm:grid-cols-2 sm:divide-x lg:grid-cols-4 max-sm:divide-y">
+    <dl className="grid border-y-2 rule-ink sm:grid-cols-2 sm:divide-x lg:grid-cols-4 max-sm:divide-y">
       <Figure label="Fire hotspots, 7 days" value={fires.data?.length} swatch={HAZARDS.fire.css} spark={fireSpark}
         sparkLabel="Hotspots per day over the last 14 days" hint="NASA FIRMS, VIIRS NOAA-20" />
       <Figure label="Earthquakes, 30 days" value={events.data ? quakes.length : undefined} swatch={HAZARDS.earthquake.css} spark={quakeSpark}
@@ -202,11 +213,12 @@ function CityAir() {
 
   return (
     <section aria-labelledby="air-h">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
-        <h2 id="air-h" className="text-lg font-semibold">Highest PM2.5 right now</h2>
-        <Link to="/analytics#air" className="text-[13px] font-medium text-primary hover:underline">Pollutant trends</Link>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 rule-ink pb-1.5">
+        <h2 id="air-h" className="kicker text-[15px]">Air report</h2>
+        <Link to="/analytics#air" className="kicker text-[12px] text-primary hover:underline">Pollutant trends, page 3</Link>
       </div>
-      <p className="mt-3 max-w-prose text-[13px] text-muted-foreground">
+      <h3 className="mt-3 text-[1.6rem] font-bold leading-tight">Highest PM2.5 in the latest readings</h3>
+      <p className="mt-1 max-w-prose text-[14px] italic text-muted-foreground">
         Mean of each city’s latest station readings, in µg/m³. Single readings, so the band is indicative: an AQI needs 24-hour averages.
       </p>
       {isLoading ? <Skeleton className="mt-4 h-72 w-full" /> : (
@@ -219,17 +231,17 @@ function CityAir() {
                 <tr key={c.city} className="border-b last:border-0">
                   <td className="py-2.5 pr-3">
                     <span className="tabular mr-3 inline-block w-4 text-right text-[13px] text-muted-foreground">{i + 1}</span>
-                    <span className="font-medium">{c.city}</span>
-                    <span className="ml-2 text-[13px] text-muted-foreground max-sm:hidden">{c.state}{c.stations > 1 ? ` · ${c.stations} stations` : ""}</span>
+                    <span className="font-bold">{c.city}</span>
+                    <span className="ml-2 text-[13px] italic text-muted-foreground max-sm:hidden">{c.state}{c.stations > 1 ? ` · ${c.stations} stations` : ""}</span>
                   </td>
                   <td className="py-2.5 pr-3 sm:w-[38%]">
                     <span className="flex items-center gap-3">
-                      <span className="hidden h-1.5 flex-1 rounded-full bg-muted sm:block"><span className="block h-full rounded-full" style={{ width: `${(c.value / max) * 100}%`, background: band.color }} /></span>
-                      <span className="tabular ml-auto w-9 text-right font-semibold">{c.value.toFixed(0)}</span>
+                      <span className="hidden h-2 flex-1 bg-muted sm:block"><span className="block h-full" style={{ width: `${(c.value / max) * 100}%`, background: band.color }} /></span>
+                      <span className="tabular ml-auto w-9 text-right font-bold">{c.value.toFixed(0)}</span>
                     </span>
                   </td>
                   <td className="w-24 py-2.5 text-right">
-                    <span className="inline-block rounded-sm px-1.5 py-0.5 text-[11px] font-medium" style={{ background: band.color, color: band.text }}>{band.name}</span>
+                    <span className="kicker inline-block px-1.5 py-0.5 text-[10px]" style={{ background: band.color, color: band.text }}>{band.name}</span>
                   </td>
                 </tr>
               )
@@ -246,13 +258,13 @@ function Freshness() {
   const order: [string, string][] = [["FIRMS", "Fire hotspots"], ["USGS", "Earthquakes"], ["EONET", "Natural events"], ["GDACS", "Disaster alerts"], ["OpenAQ", "Air pollution"]]
   return (
     <section aria-labelledby="fresh-h">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
-        <h2 id="fresh-h" className="text-lg font-semibold">Sources</h2>
-        <Link to="/status" className="text-[13px] font-medium text-primary hover:underline">Pipeline status</Link>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 rule-ink pb-1.5">
+        <h2 id="fresh-h" className="kicker text-[15px]">From the wires</h2>
+        <Link to="/status" className="kicker text-[12px] text-primary hover:underline">Pipeline, page 4</Link>
       </div>
       <table className="mt-1 w-full text-sm">
         <thead>
-          <tr className="text-left text-xs text-muted-foreground">
+          <tr className="kicker text-left text-[11px] text-muted-foreground">
             <th scope="col" className="py-2 font-medium">Source</th>
             <th scope="col" className="py-2 font-medium">Last fetched</th>
             <th scope="col" className="py-2 text-right font-medium">Newest record</th>
@@ -266,8 +278,8 @@ function Freshness() {
             return (
               <tr key={key} className="border-t">
                 <td className="py-2.5 pr-2">
-                  <span className="font-medium">{key}</span>
-                  <span className="block text-[13px] text-muted-foreground">{what}</span>
+                  <span className="font-bold">{key}</span>
+                  <span className="block text-[13px] italic text-muted-foreground">{what}</span>
                 </td>
                 <td className="py-2.5 pr-2">
                   {s ? (
@@ -287,21 +299,82 @@ function Freshness() {
   )
 }
 
+/** The PM2.5 figure that tops the air report, set as a pull-quote. */
+function PullQuote() {
+  const { data } = useAqiLatest()
+  const top = useMemo(() => {
+    const by = new Map<string, { sum: number; n: number }>()
+    for (const r of data ?? []) {
+      if (r.parameter !== "pm25" || !r.city) continue
+      const c = by.get(r.city) ?? { sum: 0, n: 0 }
+      c.sum += r.value; c.n += 1
+      by.set(r.city, c)
+    }
+    return [...by.entries()].map(([city, c]) => ({ city, value: c.sum / c.n })).sort((a, b) => b.value - a.value)[0]
+  }, [data])
+  if (!top) return <Skeleton className="h-40 w-full" />
+  return (
+    <figure className="bg-primary p-5 text-primary-foreground">
+      <blockquote className="relative pl-9 font-heading text-[1.55rem] leading-[1.2]">
+        <span aria-hidden className="absolute -top-2 left-0 font-heading text-[4rem] font-black leading-none">“</span>
+        {top.city} had the highest PM2.5 of any city: {top.value.toFixed(0)} µg/m³.
+      </blockquote>
+      <figcaption className="kicker mt-3 text-[11px] opacity-90">OpenAQ, latest station readings · a concentration, not an AQI</figcaption>
+    </figure>
+  )
+}
+
+/** Page pointers, like a newspaper's "continued on page 2". */
+function Inside() {
+  const items: [string, string, number, string][] = [
+    ["/map", "Every hotspot, quake, flood and cyclone on one map, with filters and playback", 2, "The map"],
+    ["/analytics", "Trends by state, city and pollutant, and fires per state", 3, "Analytics"],
+    ["/status", "When each source was last fetched, and whether it worked", 4, "Pipeline"],
+  ]
+  return (
+    <nav aria-labelledby="inside-h">
+      <h2 id="inside-h" className="kicker border-b-2 rule-ink pb-1.5 text-[15px]">Inside</h2>
+      <ul className="divide-y">
+        {items.map(([to, text, n, label]) => (
+          <li key={to}>
+            <Link to={to} viewTransition className="group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-3 transition-colors duration-150 hover:bg-accent">
+              <span>
+                <span className="block font-heading text-[17px] font-bold leading-tight group-hover:underline">{label}</span>
+                <span className="mt-0.5 block text-[13px] italic leading-snug text-muted-foreground">{text}</span>
+              </span>
+              <span className="grid min-w-8 place-items-center bg-foreground px-1 font-display text-lg font-semibold leading-8 text-background tabular">{n}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
 export default function OverviewPage() {
   return (
-    <>
-      <Brief />
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
-        <div className="grid gap-8 py-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
+      <Lead />
+      <div className="grid gap-8 py-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-0">
+        <div className="min-w-0 lg:pr-8">
           <PreviewMap />
+          <div className="mt-5 columns-1 gap-8 md:columns-2 [column-rule:1px_solid_var(--border)]">
+            <LeadParagraph />
+          </div>
+        </div>
+        <div className="min-w-0 lg:border-l lg:pl-8">
           <EventLog />
         </div>
-        <Figures />
-        <div className="grid gap-12 py-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          <CityAir />
-          <Freshness />
-        </div>
       </div>
-    </>
+      <Figures />
+      <div className="grid gap-10 py-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)] lg:gap-0">
+        <div className="flex min-w-0 flex-col gap-8 lg:pr-8">
+          <PullQuote />
+          <Inside />
+        </div>
+        <div className="min-w-0 lg:border-l lg:px-8"><CityAir /></div>
+        <div className="min-w-0 lg:border-l lg:pl-8"><Freshness /></div>
+      </div>
+    </div>
   )
 }

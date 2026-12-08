@@ -58,7 +58,7 @@ export function Timeline({
   const pct = ((value - start) / span) * 100
 
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 shadow-sm">
+    <div className="flex items-center gap-3 border rule-ink bg-card px-3 py-2.5">
       <button
         type="button"
         onClick={() => {
