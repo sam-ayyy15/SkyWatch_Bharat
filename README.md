@@ -176,10 +176,18 @@ read-only. Nothing secret reaches the browser.
 | Page | What it shows |
 |------|---------------|
 | Overview | Hero map, headline counts, latest events, PM2.5 by city, source freshness |
-| Live map | MapLibre + deck.gl: fire heatmap / hexbins / points, earthquakes, floods, cyclone tracks, air-quality stations; 3D mode, 1-30 day window, timeline playback, event details, shareable URLs |
-| Analytics | Fires per day and by state, weekly event frequency, earthquake magnitudes, pollutant trends by city, state comparison, per-station CPCB AQI check (every chart has a table view) |
+| Map | MapLibre + deck.gl on a base map recoloured to the site's palette: fire heatmap / hexbins / points, earthquakes, floods, cyclone tracks, air-quality stations; 3D mode, 1-30 day window, timeline playback, event details, shareable URLs. Selecting an earthquake sends out rings sized by magnitude; selecting a cyclone draws its observed track. Clicking a state offers its profile |
+| State profile (`/state/<name>`) | One state or union territory: framed map, fire, earthquake and alert counts, 30-day fire chart, the year's events, air pollution by city |
+| Analytics | Fires per day and by state, small multiples of fires per state (shared or own scale), weekly event frequency, earthquake magnitudes, pollutant trends by city, state comparison, per-station CPCB AQI check (every chart has a table view) |
 | Pipeline | Per-source health, freshness, last success, recent runs |
 | Sources | Data sources, licences and how to read the data |
+
+Search (Ctrl/⌘ K or `/`) finds pages, states, cities and events. An earthquake's details
+include a 3D cutaway (Three.js, loaded only when an earthquake is opened) showing how
+deep it started against a typical 35 km crust. Cyclone tracks come from NASA EONET's
+copy of the storm, which the pipeline links to the GDACS record (`duplicate_of`).
+Page changes crossfade with the View Transitions API. All motion is skipped under
+`prefers-reduced-motion`.
 
 Pollutant values are concentrations with units. A CPCB AQI is shown only when a
 station has 24-hour averages from at least 16 hourly values for three or more
@@ -200,3 +208,11 @@ npm run build                # static site in dist/
 
 Hosting: Vercel (free tier) with the project root set to `frontend/`; `vercel.json`
 handles SPA routing and caching. Set the two `VITE_` variables in the Vercel project.
+
+Share links (`/share/event/<id>`, `/share/state/<name>`) go through two small Vercel
+functions in `frontend/api/`, because chat apps and social sites read link previews
+without running JavaScript. `share.ts` returns the preview tags and forwards people to
+the page; `og.ts` draws the 1200×630 preview picture with satori and resvg. Both only
+read, with the same publishable key. The fonts in `api/_fonts/` are Bricolage Grotesque
+and Inter, under the SIL Open Font License. These links work on Vercel, not under
+`npm run dev`.

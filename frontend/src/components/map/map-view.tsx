@@ -21,9 +21,48 @@ const STYLES = {
 export const INDIA_VIEW = { center: [80.5, 22.5] as [number, number], zoom: 3.9 }
 const INDIA_BOUNDS: [[number, number], [number, number]] = [[55, 0], [110, 42]]
 
+/** Base-map colours in the site's warm neutrals, per theme. Keys match OpenFreeMap
+ *  layer ids by prefix; anything unmatched keeps its stock colour. */
+const PALETTE = {
+  light: {
+    land: "#f3f2ef", water: "#d9d6d1", green: "#ebe9e4", urban: "#eceae6", road: "#e4e1dd", roadMajor: "#ffffff",
+    label: "#57534e", labelStrong: "#292524", halo: "#f3f2ef", waterLabel: "#78716c",
+    states: "rgba(87,83,78,0.35)", outline: "rgba(41,37,36,0.7)", focus: "#b45309",
+  },
+  dark: {
+    land: "#1c1917", water: "#100e0d", green: "#201d1b", urban: "#211e1c", road: "#2a2623", roadMajor: "#34302c",
+    label: "#78716c", labelStrong: "#a8a29e", halo: "#151311", waterLabel: "#57534e",
+    states: "rgba(214,211,209,0.22)", outline: "rgba(231,229,228,0.6)", focus: "#e8915a",
+  },
+}
+
+function rebrand(map: maplibregl.Map, dark: boolean) {
+  const c = PALETTE[dark ? "dark" : "light"]
+  const set = (id: string, prop: string, value: string) => {
+    try { map.setPaintProperty(id, prop as Parameters<maplibregl.Map["setPaintProperty"]>[1], value) } catch { /* property not on this layer */ }
+  }
+  for (const layer of (map.getStyle() as StyleSpecification).layers ?? []) {
+    const id = layer.id
+    if (layer.type === "background") set(id, "background-color", c.land)
+    else if (id === "water") set(id, "fill-color", c.water)
+    else if (id === "waterway") set(id, "line-color", c.water)
+    else if (/park|wood|glacier|ice_shelf/.test(id)) set(id, "fill-color", c.green)
+    else if (/residential|building|aeroway-area|road_area/.test(id)) set(id, "fill-color", c.urban)
+    else if (layer.type === "line" && /highway_(major|motorway)_inner|motorway_bridge_inner/.test(id)) set(id, "line-color", c.roadMajor)
+    else if (layer.type === "line" && /highway|railway|aeroway|tunnel|road_pier/.test(id)) set(id, "line-color", c.road)
+    else if (layer.type === "symbol") {
+      const strong = /country|state|city/.test(id)
+      set(id, "text-color", /water/.test(id) ? c.waterLabel : strong ? c.labelStrong : c.label)
+      set(id, "text-halo-color", c.halo)
+    }
+  }
+}
+
 /** The base map's own boundary lines are hidden, and India's official national and
- *  state boundaries (geoBoundaries, data/README) are drawn instead. */
-function addOfficialBoundaries(map: maplibregl.Map, dark: boolean) {
+ *  state boundaries (geoBoundaries, data/README) are drawn instead. A transparent
+ *  fill makes states clickable, and one state can be highlighted. */
+function addOfficialBoundaries(map: maplibregl.Map, dark: boolean, highlight: string | null) {
+  const c = PALETTE[dark ? "dark" : "light"]
   const style = map.getStyle() as StyleSpecification
   for (const layer of style.layers ?? []) {
     if ("source-layer" in layer && layer["source-layer"] === "boundary") {
@@ -36,23 +75,25 @@ function addOfficialBoundaries(map: maplibregl.Map, dark: boolean) {
   }
   const firstSymbol = style.layers?.find((l) => l.type === "symbol")?.id
   map.addLayer({
-    id: "india-states-line",
-    type: "line",
-    source: "india-states",
+    id: "india-states-fill", type: "fill", source: "india-states",
+    paint: { "fill-color": c.focus, "fill-opacity": ["case", ["==", ["get", "state"], highlight ?? ""], 0.08, 0] },
+  }, firstSymbol)
+  map.addLayer({
+    id: "india-states-line", type: "line", source: "india-states",
     paint: {
-      "line-color": dark ? "rgba(160,180,220,0.28)" : "rgba(60,80,120,0.28)",
+      "line-color": c.states,
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.5, 8, 1.2],
       "line-dasharray": [2, 1.5],
     },
   }, firstSymbol)
   map.addLayer({
-    id: "india-outline-line",
-    type: "line",
-    source: "india-outline",
-    paint: {
-      "line-color": dark ? "rgba(190,205,240,0.7)" : "rgba(40,60,110,0.65)",
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1, 8, 2.2],
-    },
+    id: "india-outline-line", type: "line", source: "india-outline",
+    paint: { "line-color": c.outline, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1, 8, 2.2] },
+  }, firstSymbol)
+  map.addLayer({
+    id: "india-state-focus", type: "line", source: "india-states",
+    filter: ["==", ["get", "state"], highlight ?? ""],
+    paint: { "line-color": c.focus, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.5, 8, 3] },
   }, firstSymbol)
 }
 
@@ -60,8 +101,6 @@ interface Props {
   layers: Layer[]
   className?: string
   pitch?: number
-  /** Slowly orbit the camera (hero use). Stops on interaction and with reduced motion. */
-  orbit?: boolean
   interactive?: boolean
   getTooltip?: MapboxOverlayProps["getTooltip"]
   onClick?: (info: PickingInfo) => void
@@ -69,16 +108,22 @@ interface Props {
   onMap?: (map: maplibregl.Map) => void
   /** Fly to this point (e.g. the selected event). */
   focus?: [number, number] | null
+  /** Fit the camera to these bounds (e.g. a state). */
+  bounds?: [[number, number], [number, number]] | null
+  /** Outline and tint this state (its `state` property in india_states). */
+  highlightState?: string | null
 }
 
 export function MapView({
-  layers, className, pitch = 0, orbit = false, interactive = true, getTooltip, onClick, children, onMap, focus,
+  layers, className, pitch = 0, interactive = true, getTooltip, onClick, children, onMap, focus, bounds, highlightState = null,
 }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const overlay = useRef<MapboxOverlay | null>(null)
   const { theme } = useTheme()
   const [ready, setReady] = useState(false)
+  const highlightRef = useRef(highlightState)
+  useEffect(() => { highlightRef.current = highlightState }, [highlightState])
 
   // Create the map once.
   useEffect(() => {
@@ -95,14 +140,15 @@ export function MapView({
       dragRotate: true,
     })
     mapRef.current = map
-    // Data attribution stays visible; on the hero it sits top-right, clear of the cards.
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right")
     if (interactive) {
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right")
       map.addControl(new maplibregl.FullscreenControl(), "bottom-right")
     }
     map.on("style.load", () => {
-      addOfficialBoundaries(map, document.documentElement.classList.contains("dark"))
+      const dark = document.documentElement.classList.contains("dark")
+      rebrand(map, dark)
+      addOfficialBoundaries(map, dark, highlightRef.current)
       setReady(true)
     })
     const deck = new MapboxOverlay({ interleaved: false, layers: [] })
@@ -134,9 +180,28 @@ export function MapView({
   useEffect(() => {
     if (firstPitch.current) { firstPitch.current = false; return }
     const map = mapRef.current
-    if (!map || orbit) return
+    if (!map) return
     map.easeTo({ pitch, bearing: pitch > 0 ? -18 : 0, duration: 1100 })
-  }, [pitch, orbit])
+  }, [pitch])
+
+  // Highlighted state: update the filter in place.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !map.getLayer("india-state-focus")) return
+    map.setFilter("india-state-focus", ["==", ["get", "state"], highlightState ?? ""])
+    map.setPaintProperty("india-states-fill", "fill-opacity", ["case", ["==", ["get", "state"], highlightState ?? ""], 0.08, 0])
+  }, [highlightState, ready])
+
+  const boundsKey = bounds ? bounds.flat().join(",") : ""
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !bounds) return
+    map.fitBounds(bounds, {
+      padding: 32, maxZoom: 7.5,
+      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1200,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boundsKey, ready])
 
   const focusKey = focus ? focus.join(",") : ""
   useEffect(() => {
@@ -152,31 +217,6 @@ export function MapView({
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, ready])
-
-  // Gentle camera orbit for the overview hero.
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || !orbit) return
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    let frame = 0
-    let stopped = false
-    const stop = () => { stopped = true }
-    map.on("mousedown", stop)
-    map.on("touchstart", stop)
-    map.on("wheel", stop)
-    const tick = () => {
-      if (stopped) return
-      map.setBearing((map.getBearing() + 0.035) % 360)
-      frame = requestAnimationFrame(tick)
-    }
-    frame = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(frame)
-      map.off("mousedown", stop)
-      map.off("touchstart", stop)
-      map.off("wheel", stop)
-    }
-  }, [orbit, ready])
 
   return (
     // isolate: deck.gl's canvas sets a z-index; keep it inside this box, under overlays.

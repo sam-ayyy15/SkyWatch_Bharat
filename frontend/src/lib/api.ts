@@ -253,3 +253,30 @@ export function useAqiCityDay(city: string | null, day: string) {
     },
   })
 }
+
+export type Track = [number, number][]
+
+/** Observed storm tracks. GDACS rows carry only the storm's position; the same storm
+ *  from NASA EONET (linked by the pipeline's dedupe as `duplicate_of`) carries the
+ *  track. Keyed by the canonical event's id. */
+export function useStormTracks() {
+  return useQuery({
+    queryKey: ["storm_tracks"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("events")
+        .select("duplicate_of,geometry")
+        .in("category", ["cyclone", "storm"])
+        .not("duplicate_of", "is", null)
+      if (error) throw error
+      const out = new Map<string, Track>()
+      for (const r of (data ?? []) as { duplicate_of: string; geometry: GeoJSON.Geometry | null }[]) {
+        const g = r.geometry
+        if (g?.type !== "GeometryCollection") continue
+        const pts = g.geometries.filter((p) => p.type === "Point").map((p) => (p as GeoJSON.Point).coordinates.slice(0, 2) as [number, number])
+        if (pts.length > 1) out.set(r.duplicate_of, pts)
+      }
+      return out
+    },
+    staleTime: 30 * 60_000,
+  })
+}

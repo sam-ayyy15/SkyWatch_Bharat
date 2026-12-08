@@ -5,6 +5,7 @@ import { useTheme } from "@/lib/theme"
 import { useSourceStatus } from "@/lib/api"
 import { fmtAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { CommandSearch } from "@/components/command-search"
 
 const NAV = [
   { to: "/", label: "Overview", end: true },
@@ -27,7 +28,7 @@ export function Mark({ className }: { className?: string }) {
 
 function Logo() {
   return (
-    <NavLink to="/" className="flex items-center gap-2 rounded-md" aria-label="SkyWatch Bharat, overview">
+    <NavLink to="/" viewTransition className="flex items-center gap-2 rounded-md" aria-label="SkyWatch Bharat, overview">
       <Mark className="size-6" />
       <span className="font-heading text-[17px] font-semibold leading-none">
         SkyWatch <span className="text-primary">Bharat</span>
@@ -102,6 +103,7 @@ export function AppShell() {
                 key={to}
                 to={to}
                 end={end}
+                viewTransition
                 className={({ isActive }) =>
                   cn(
                     "relative flex items-center px-2.5 text-sm transition-colors duration-150",
@@ -116,6 +118,7 @@ export function AppShell() {
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <div className="hidden lg:block"><Freshness /></div>
+            <CommandSearch />
             <ThemeToggle />
             <button
               type="button"
@@ -134,7 +137,7 @@ export function AppShell() {
             <ul className="divide-y px-4">
               {NAV.map(({ to, label, end }) => (
                 <li key={to}>
-                  <NavLink to={to} end={end} onClick={() => setOpen(false)}
+                  <NavLink to={to} end={end} viewTransition onClick={() => setOpen(false)}
                     className={({ isActive }) => cn("flex items-center justify-between py-3.5 text-[15px]", isActive ? "font-medium text-foreground" : "text-muted-foreground")}>
                     {({ isActive }) => <>{label}{isActive && <span className="size-1.5 rounded-full bg-primary" aria-hidden />}</>}
                   </NavLink>

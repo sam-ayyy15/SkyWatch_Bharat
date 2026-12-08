@@ -1,0 +1,85 @@
+// /api/og?kind=event|state&id=… : the 1200×630 link-preview picture.
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import satori from "satori"
+import { Resvg } from "@resvg/resvg-js"
+import { createElement as h, type ReactElement, type ReactNode } from "react"
+import { eventFacts, getEvent, getStateSummary, HAZARD, num, placeOf, stateBySlug, whenIST } from "./_data.js"
+
+const C = { bg: "#fafaf9", card: "#ffffff", text: "#1c1917", muted: "#57534e", border: "#e7e5e4", clay: "#b45309" }
+
+// Brand faces, shipped with the function (SIL Open Font License, see _fonts/); vercel.json
+// includes the folder, which sits at the same path under the function's working directory.
+const FONT_DIR = join(process.cwd(), "api", "_fonts")
+let fonts: Parameters<typeof satori>[1]["fonts"] | null = null
+function loadFonts() {
+  fonts ??= [
+    { name: "Bricolage Grotesque", weight: 600, style: "normal", data: readFileSync(join(FONT_DIR, "bricolage-grotesque-latin-600-normal.woff")) },
+    { name: "Inter", weight: 400, style: "normal", data: readFileSync(join(FONT_DIR, "inter-latin-400-normal.woff")) },
+  ]
+  return fonts
+}
+const HEAD = { fontFamily: "Bricolage Grotesque", fontWeight: 600 }
+
+type Style = Record<string, string | number>
+const div = (style: Style, ...children: ReactNode[]) => h("div", { style: { display: "flex", ...style } }, ...children)
+
+function mark() {
+  return h("svg", { width: 44, height: 44, viewBox: "0 0 24 24", fill: "none", stroke: C.clay, strokeWidth: 2.2, strokeLinecap: "round" },
+    h("path", { d: "M3 17a9 9 0 0 1 18 0" }),
+    h("path", { d: "M7.5 17a4.5 4.5 0 0 1 9 0" }),
+    h("circle", { cx: 12, cy: 17, r: 1.6, fill: C.clay, stroke: "none" }))
+}
+
+function frame(kicker: { label: string; color: string }, title: string, sub: string, figures: [string, string][]) {
+  // The outer box is exactly the image; the margins sit on a column that fills it.
+  return div({ width: 1200, height: 630, background: C.bg, color: C.text, fontFamily: "Inter" }, div({ flexDirection: "column", flexGrow: 1, margin: "48px 64px 44px" },
+    div({ alignItems: "center", gap: 14 }, mark(),
+      div({ ...HEAD, fontSize: 30 }, "SkyWatch ", h("span", { style: { color: C.clay, marginLeft: 8 } }, "Bharat"))),
+    div({ marginTop: 40, alignItems: "center", gap: 12, fontSize: 26, color: C.muted },
+      div({ width: 18, height: 18, borderRadius: 9, background: kicker.color }), kicker.label),
+    div({ ...HEAD, marginTop: 10, fontSize: title.length > 40 ? 52 : 64, lineHeight: 1.08, maxWidth: 1072 }, title),
+    div({ marginTop: 14, fontSize: 26, color: C.muted }, sub),
+    div({ marginTop: "auto", gap: 18 },
+      ...figures.map(([value, label]) => div({ flexDirection: "column", background: C.card, border: `2px solid ${C.border}`, borderRadius: 12, padding: "14px 24px" },
+        div({ ...HEAD, fontSize: 40 }, value),
+        div({ fontSize: 22, color: C.muted, marginTop: 4 }, label)))),
+    div({ marginTop: 20, fontSize: 19, color: C.muted }, "Public satellite and agency data, fetched three times a day. Not real-time.")))
+}
+
+const fallbackCard = () => frame({ label: "India", color: C.clay }, "Fires, earthquakes, floods, cyclones and air pollution across India", "Maps, trends and source freshness", [])
+
+export async function GET(request: Request) {
+  const q = new URL(request.url).searchParams
+  const kind = q.get("kind")
+  const id = q.get("id") ?? ""
+  let card: ReactNode = null
+  try {
+    if (kind === "event") {
+      const e = await getEvent(id)
+      if (e) {
+        const meta = HAZARD[e.category] ?? HAZARD.other
+        const facts = eventFacts(e)
+        const figures: [string, string][] = e.category === "earthquake"
+          ? facts.map((f) => f.startsWith("Magnitude") ? [f.replace("Magnitude ", "M"), "magnitude"] : [f.replace(" deep", ""), "below the surface"])
+          : facts.slice(0, 1).map((f) => [f, e.category === "cyclone" || e.category === "storm" ? "maximum wind" : "severity"])
+        card = frame({ label: `${meta.label} · ${e.source}`, color: meta.color }, e.title, `${placeOf(e)} · ${whenIST(e.started_at)}`, figures)
+      }
+    } else if (kind === "state") {
+      const name = stateBySlug(id)
+      if (name) {
+        const s = await getStateSummary(name)
+        const figures: [string, string][] = [[num(s.fires7), "fire hotspots, 7 days"], [String(s.quakes30), "earthquakes, 30 days"]]
+        if (s.worstCity) figures.push([`${Math.round(s.worstCity.pm25)} µg/m³`, `PM2.5 in ${s.worstCity.city}`])
+        card = frame({ label: "State profile", color: C.clay }, name, "Fire hotspots, earthquakes and air pollution", figures)
+      }
+    }
+  } catch (err) {
+    console.error("og:", err instanceof Error ? err.message : err)
+  }
+  const svg = await satori((card ?? fallbackCard()) as ReactElement, { width: 1200, height: 630, fonts: loadFonts() })
+  const png = new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng()
+  return new Response(new Uint8Array(png), {
+    headers: { "content-type": "image/png", "cache-control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" },
+  })
+}

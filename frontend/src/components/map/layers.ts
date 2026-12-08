@@ -1,7 +1,7 @@
 import { ColumnLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers"
 import { HeatmapLayer, HexagonLayer } from "@deck.gl/aggregation-layers"
 import type { Layer, PickingInfo } from "@deck.gl/core"
-import type { AqiLatest, EventRow, FirePoint, Pollutant } from "@/lib/api"
+import type { AqiLatest, EventRow, FirePoint, Pollutant, Track } from "@/lib/api"
 import { HAZARDS, LAYER_CATEGORIES, type LayerKey, type Rgb } from "@/lib/hazards"
 import { bandFor, POLLUTANTS } from "@/lib/cpcb"
 import { fmtDateTime, fmtNumber } from "@/lib/format"
@@ -20,6 +20,10 @@ export interface LayerInput {
   cursor: number | null
   selectedId: string | null
   dark: boolean
+  /** Observed storm tracks by event id (see useStormTracks). */
+  tracks?: Map<string, Track>
+  /** A track being drawn by the reveal animation is left out of the static layer. */
+  hideTrackId?: string | null
 }
 
 const FIRE_RAMP: [number, number, number][] = [
@@ -41,15 +45,80 @@ function activeAt(e: EventRow, cursor: number) {
   return start <= cursor && end >= cursor - 86400
 }
 
-/** Cyclone track points (lon, lat) from a GeoJSON Point / GeometryCollection. */
-export function trackOf(e: EventRow): [number, number][] {
+/** A storm's track (lon, lat), oldest first: the linked EONET track when there is one,
+ *  else the event's own geometry. */
+export function trackOf(e: EventRow, tracks?: Map<string, Track>): Track {
+  const linked = tracks?.get(e.id)
+  if (linked) return linked
   const g = e.geometry
   if (!g) return [[e.longitude, e.latitude]]
-  if (g.type === "Point") return [g.coordinates as [number, number]]
+  if (g.type === "Point") return [g.coordinates.slice(0, 2) as [number, number]]
   if (g.type === "GeometryCollection") {
-    return g.geometries.filter((p) => p.type === "Point").map((p) => (p as GeoJSON.Point).coordinates as [number, number])
+    return g.geometries.filter((p) => p.type === "Point").map((p) => (p as GeoJSON.Point).coordinates.slice(0, 2) as [number, number])
   }
   return [[e.longitude, e.latitude]]
+}
+
+/** The first `f` (0..1) of a path by length, ending at an interpolated point. */
+function partialPath(path: Track, f: number): Track {
+  if (path.length < 2 || f >= 1) return path
+  const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]))
+  let left = seg.reduce((a, b) => a + b, 0) * Math.max(0, f)
+  const out: Track = [path[0]]
+  for (let i = 0; i < seg.length; i++) {
+    if (left >= seg[i]) { out.push(path[i + 1]); left -= seg[i]; continue }
+    const k = seg[i] ? left / seg[i] : 0
+    out.push([path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k])
+    break
+  }
+  return out
+}
+
+/** One-off animations for the selected event, at progress `p` (0..1):
+ *  an earthquake sends out three rings sized by magnitude; a storm's track draws
+ *  itself from its first observed position, with a dot at the head. */
+export function buildSelectionLayers(selected: EventRow | null, p: number, tracks?: Map<string, Track>): Layer[] {
+  if (!selected || p >= 1) return []
+  if (selected.category === "earthquake") {
+    const maxR = 24 + (selected.severity_value ?? 4) * 14
+    const rings = [0, 1, 2].map((k) => {
+      const local = Math.min(1, Math.max(0, (p - k * 0.18) / 0.64))
+      return { k, r: 6 + local * maxR, a: local > 0 && local < 1 ? Math.round(255 * (1 - local) ** 0.7) : 0 }
+    })
+    return [new ScatterplotLayer<{ k: number; r: number; a: number }>({
+      id: "quake-ripple",
+      data: rings,
+      getPosition: () => [selected.longitude, selected.latitude],
+      getRadius: (d) => d.r,
+      radiusUnits: "pixels",
+      filled: false,
+      stroked: true,
+      getLineColor: (d) => [...HAZARDS.earthquake.rgb, d.a] as [number, number, number, number],
+      getLineWidth: 2.5,
+      lineWidthUnits: "pixels",
+      updateTriggers: { getRadius: [p], getLineColor: [p] },
+    })]
+  }
+  if (selected.category === "cyclone" || selected.category === "storm") {
+    const path = partialPath(trackOf(selected, tracks), p)
+    if (path.length < 2) return []
+    const rgb = HAZARDS[selected.category].rgb
+    return [
+      new PathLayer<Track>({
+        id: "track-reveal", data: [path], getPath: (d) => d,
+        getColor: [...rgb, 255] as [number, number, number, number], getWidth: 5,
+        widthUnits: "pixels", capRounded: true, jointRounded: true,
+        updateTriggers: { getPath: [p] },
+      }),
+      new ScatterplotLayer<[number, number]>({
+        id: "track-head", data: [path[path.length - 1]], getPosition: (d) => d,
+        getRadius: 7, radiusUnits: "pixels", getFillColor: [...rgb, 255] as [number, number, number, number],
+        stroked: true, getLineColor: [255, 255, 255, 230], getLineWidth: 2, lineWidthUnits: "pixels",
+        updateTriggers: { getPosition: [p] },
+      }),
+    ]
+  }
+  return []
 }
 
 export function buildLayers(input: LayerInput): Layer[] {
@@ -127,15 +196,15 @@ export function buildLayers(input: LayerInput): Layer[] {
     const storms = inGroup("cyclones")
     layers.push(new PathLayer<EventRow>({
       id: "cyclone-tracks",
-      data: storms,
-      getPath: (e) => trackOf(e),
+      data: storms.filter((e) => e.id !== input.hideTrackId),
+      getPath: (e) => trackOf(e, input.tracks),
       getColor: (e) => [...HAZARDS[e.category].rgb, e.id === selectedId ? 255 : 190] as [number, number, number, number],
       getWidth: (e) => (e.id === selectedId ? 5 : 3),
       widthUnits: "pixels",
       capRounded: true,
       jointRounded: true,
       pickable: true,
-      updateTriggers: { getColor: [selectedId], getWidth: [selectedId] },
+      updateTriggers: { getColor: [selectedId], getWidth: [selectedId], getPath: [input.tracks] },
     }))
     layers.push(eventDots("cyclones", storms, selectedId, () => 10))
   }

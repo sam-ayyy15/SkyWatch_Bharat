@@ -1,14 +1,17 @@
-import { useCallback, useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { useCallback, useMemo, useRef, useState } from "react"
+import { Link, useSearchParams } from "react-router"
 import type { PickingInfo } from "@deck.gl/core"
-import { AlertTriangle, ChevronDown, Loader2 } from "lucide-react"
-import { useAqiLatest, useEvents, useFirePoints, type EventRow, type Pollutant } from "@/lib/api"
+import { AlertTriangle, ArrowRight, ChevronDown, Loader2, X } from "lucide-react"
+import type * as maplibregl from "maplibre-gl"
+import { useAqiLatest, useEvents, useFirePoints, useStormTracks, type EventRow, type Pollutant } from "@/lib/api"
+import { stateSlug, useStates } from "@/lib/states"
+import { easeOut, useOneShot } from "@/lib/use-one-shot"
 import { AIR, HAZARDS, LAYER_CATEGORIES, type LayerKey } from "@/lib/hazards"
 import { BANDS, POLLUTANTS, POLLUTANT_ORDER } from "@/lib/cpcb"
 import { fmtNumber } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
 import { MapView } from "@/components/map/map-view"
-import { buildLayers, tooltipFor, type FireMode } from "@/components/map/layers"
+import { buildLayers, buildSelectionLayers, tooltipFor, type FireMode } from "@/components/map/layers"
 import { EventPanel } from "@/components/map/event-panel"
 import { Timeline } from "@/components/map/timeline"
 import { Segmented } from "@/components/chart-card"
@@ -93,14 +96,43 @@ export default function MapPage() {
     [windowEvents, selected],
   )
 
-  const layers = useMemo(() => buildLayers({
-    fires: fires.data ?? [], events: shownEvents, aqi: aqi.data ?? [], visible, fireMode, pollutant,
-    threeD, cursor, selectedId, dark: theme === "dark",
-  }), [fires.data, shownEvents, aqi.data, visible, fireMode, pollutant, threeD, cursor, selectedId, theme])
+  const tracks = useStormTracks()
+  // The selected earthquake ripples, and a selected storm's track draws itself,
+  // once the camera has arrived.
+  const animated = selected && ["earthquake", "cyclone", "storm"].includes(selected.category) ? selected : null
+  const anim = useOneShot(animated?.id ?? null, animated?.category === "earthquake" ? 2200 : 2600, 1300)
+  const drawingTrack = !!animated && animated.category !== "earthquake" && anim < 1
 
+  const baseLayers = useMemo(() => buildLayers({
+    fires: fires.data ?? [], events: shownEvents, aqi: aqi.data ?? [], visible, fireMode, pollutant,
+    threeD, cursor, selectedId, dark: theme === "dark", tracks: tracks.data,
+    hideTrackId: drawingTrack ? selectedId : null,
+  }), [fires.data, shownEvents, aqi.data, visible, fireMode, pollutant, threeD, cursor, selectedId, theme, tracks.data, drawingTrack])
+  const layers = useMemo(() => [
+    ...baseLayers,
+    ...buildSelectionLayers(animated, animated?.category === "earthquake" ? anim : easeOut(anim), tracks.data),
+  ], [baseLayers, animated, anim, tracks.data])
+
+  // Clicking a state (not an event) offers its profile.
+  const mapRef = useRef<maplibregl.Map | null>(null)
+  const [clickedState, setClickedState] = useState<string | null>(null)
+  // ?state=<slug> opens the map framed on that state (from its profile page).
+  const { states } = useStates()
+  const paramState = states.find((s) => s.slug === params.get("state")) ?? null
+  const focusState = clickedState ?? paramState?.name ?? null
   const onClick = useCallback((info: PickingInfo) => {
     const o = info.object as EventRow | undefined
-    set({ event: o && typeof o === "object" && "title" in o ? o.id : null })
+    if (o && typeof o === "object" && "title" in o) {
+      setClickedState(null)
+      set({ event: o.id, state: null })
+      return
+    }
+    set({ event: null, state: null })
+    const map = mapRef.current
+    const hit = map?.getLayer("india-states-fill") && info.pixel
+      ? map.queryRenderedFeatures(info.pixel as [number, number], { layers: ["india-states-fill"] })[0]
+      : undefined
+    setClickedState(hit ? String(hit.properties?.state ?? "") || null : null)
   }, [set])
 
   const counts = useMemo(() => {
@@ -139,6 +171,9 @@ export default function MapPage() {
         className="absolute inset-0"
         getTooltip={tooltipFor}
         onClick={onClick}
+        onMap={(m) => { mapRef.current = m }}
+        highlightState={selected ? null : focusState}
+        bounds={paramState?.bounds ?? null}
         focus={selected ? [selected.longitude, selected.latitude] : null}
       >
         {failed.length > 0 && !loading && (
@@ -241,6 +276,17 @@ export default function MapPage() {
       <div className="absolute inset-x-3 bottom-3 z-10 mx-auto max-w-3xl sm:bottom-4">
         <Timeline start={start} end={end} cursor={cursor} onCursor={setCursor} playing={playing} onPlaying={setPlaying} fires={fires.data ?? []} />
       </div>
+
+      {focusState && !selected && (
+        <div className="absolute bottom-28 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-md border bg-card py-1 pl-3 pr-1 text-sm shadow-sm sm:bottom-32">
+          <Link to={`/state/${stateSlug(focusState)}`} viewTransition className="flex items-center gap-1.5 py-1 font-medium hover:underline">
+            {focusState}: state profile <ArrowRight className="size-4" />
+          </Link>
+          <button type="button" onClick={() => { setClickedState(null); set({ state: null }) }} aria-label="Dismiss" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
 
       <EventPanel event={selected} onClose={() => set({ event: null })} />
     </div>

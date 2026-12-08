@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react"
+import { Link } from "react-router"
+import { stateSlug } from "@/lib/states"
 import { Info } from "lucide-react"
 import {
   useAqiCityDay, useAqiCityDaily, useAqiStateDaily, useEvents, useEventsDaily, type Pollutant,
@@ -86,6 +88,69 @@ function FiresByState() {
       action={<Segmented label="Window" value={days} onChange={setDays} options={[{ value: 7, label: "7d" }, { value: 30, label: "30d" }]} />}
       chart={isLoading ? <Skeleton className="h-80 w-full" /> : <EChart className="h-80" option={option} label={`States with most fire hotspots: ${rows.slice(0, 3).map((r) => r[0]).join(", ")}`} />}
       table={{ columns: ["State", "Hotspots"], rows }} />
+  )
+}
+
+
+// ---------------------------------------------------------------------------
+/** One small bar chart per state, for the 12 states with the most hotspots. A shared
+ *  y-scale compares states; each state's own scale shows its shape. */
+function FireSmallMultiples() {
+  const dark = useDark()
+  const { data, isLoading } = useEventsDaily()
+  const [scale, setScale] = useState<"shared" | "own">("shared")
+  const days = useMemo(() => Array.from({ length: 30 }, (_, i) => istDay(i - 29)), [])
+  const states = useMemo(() => {
+    const by = new Map<string, Map<string, number>>()
+    for (const r of data ?? []) {
+      if (r.source !== "FIRMS" || r.state === "Outside India") continue
+      const m = by.get(r.state) ?? new Map<string, number>()
+      m.set(r.day, (m.get(r.day) ?? 0) + r.events)
+      by.set(r.state, m)
+    }
+    return [...by.entries()]
+      .map(([state, m]) => { const counts = days.map((d) => m.get(d) ?? 0); return { state, counts, total: counts.reduce((a, b) => a + b, 0) } })
+      .sort((a, b) => b.total - a.total).slice(0, 12)
+  }, [data, days])
+  const sharedMax = Math.max(1, ...states.flatMap((s) => s.counts))
+  const color = CHART_COLORS.fire[dark ? "dark" : "light"]
+  const W = 150, H = 44, bw = W / 30
+
+  return (
+    <ChartCard title="Fire hotspots per day, by state"
+      subtitle={`The 12 states with the most hotspots in the last 30 days, ${fmtDay(days[0])} to ${fmtDay(days[29])}. ${scale === "shared" ? "All charts share one scale, so heights compare across states." : "Each chart has its own scale, to show its shape; heights do not compare."}`}
+      action={<Segmented label="Scale" value={scale} onChange={setScale} options={[{ value: "shared", label: "Shared scale" }, { value: "own", label: "Own scale" }]} />}
+      chart={isLoading ? <Skeleton className="h-72 w-full" /> : (
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {states.map((s) => {
+            const max = scale === "shared" ? sharedMax : Math.max(1, ...s.counts)
+            const peak = Math.max(...s.counts)
+            return (
+              <li key={s.state} className="min-w-0">
+                <Link to={`/state/${stateSlug(s.state)}`} viewTransition className="group block rounded-md">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-[13px] font-medium group-hover:underline">{s.state}</span>
+                    <span className="tabular text-xs text-muted-foreground">{fmtNumber(s.total)}</span>
+                  </span>
+                  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="mt-1.5 h-12 w-full" role="img"
+                    aria-label={`${s.state}: ${fmtNumber(s.total)} hotspots in 30 days, at most ${fmtNumber(peak)} in a day`}>
+                    <line x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} stroke="var(--border)" strokeWidth="1" />
+                    {s.counts.map((v, i) => {
+                      const h = v ? Math.max(1.5, (v / max) * (H - 2)) : 0
+                      return (
+                        <rect key={i} x={i * bw + 0.5} y={H - 1 - h} width={bw - 1} height={h} rx="0.8" fill={color}>
+                          <title>{`${fmtDay(days[i])}: ${fmtNumber(v)} hotspots`}</title>
+                        </rect>
+                      )
+                    })}
+                  </svg>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      table={{ columns: ["State", "Hotspots, 30 days", "Busiest day"], rows: states.map((s) => [s.state, s.total, Math.max(...s.counts)]) }} />
   )
 }
 
@@ -396,6 +461,7 @@ export default function AnalyticsPage() {
           <FireTrend />
           <FiresByState />
         </div>
+        <div className="mt-4"><FireSmallMultiples /></div>
       </section>
       <section aria-labelledby="events-h">
         <SectionHead id="events-h" title="Earthquakes, floods and cyclones" />

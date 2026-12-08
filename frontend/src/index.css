@@ -193,3 +193,22 @@
   width: 3px; height: 32px; border: 0; border-radius: 1px; background: var(--foreground); box-shadow: 0 0 0 2px var(--card);
 }
 .timeline-range:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
+
+/* Page transitions (React Router + the View Transitions API): the page content
+   crossfades while the header stays put. Browsers without the API just switch. */
+header.sticky { view-transition-name: site-header; }
+::view-transition-old(root) { animation: vt-out 120ms ease-in both; }
+::view-transition-new(root) { animation: vt-in 200ms ease-out both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* Search dialog */
+.search-dialog::backdrop { background: rgb(12 10 9 / 0.45); }
+.search-dialog[open] { animation: dlg-in 150ms ease-out; }
+.search-dialog[open]::backdrop { animation: vt-out 150ms ease-out reverse; }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root),
+  ::view-transition-group(*), .search-dialog[open], .search-dialog[open]::backdrop { animation: none; }
+}

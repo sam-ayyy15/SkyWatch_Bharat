@@ -9,6 +9,7 @@ const MapPage = lazy(() => import("@/pages/map"))
 const Analytics = lazy(() => import("@/pages/analytics"))
 const Status = lazy(() => import("@/pages/status"))
 const Sources = lazy(() => import("@/pages/sources"))
+const StatePage = lazy(() => import("@/pages/state"))
 
 function Loading() {
   return (
@@ -54,6 +55,7 @@ const router = createBrowserRouter([
       { path: "analytics", element: page(<Analytics />) },
       { path: "status", element: page(<Status />) },
       { path: "sources", element: page(<Sources />) },
+      { path: "state/:slug", element: page(<StatePage />) },
       { path: "*", element: <NotFound /> },
     ],
   },

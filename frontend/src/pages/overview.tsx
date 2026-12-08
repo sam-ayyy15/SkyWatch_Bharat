@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react"
 import { useAqiLatest, useEvents, useEventsDaily, useFirePoints, useSourceStatus, type EventRow } from "@/lib/api"
 import { HAZARDS } from "@/lib/hazards"
+import { eventHref, placeOf } from "@/lib/events"
 import { bandFor } from "@/lib/cpcb"
 import { fmtAgo, fmtDateTime, fmtNumber, istDay } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
@@ -18,19 +19,6 @@ const IST = "Asia/Kolkata"
 const longDate = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long", year: "numeric" })
 const dayHead = new Intl.DateTimeFormat("en-IN", { timeZone: IST, weekday: "short", day: "numeric", month: "short" })
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: IST, hour: "2-digit", minute: "2-digit", hour12: false })
-
-function layerFor(e: EventRow) {
-  if (e.category === "earthquake") return "earthquakes"
-  if (e.category === "cyclone" || e.category === "storm") return "cyclones"
-  if (e.category === "fire") return "fires"
-  return "floods"
-}
-
-function placeOf(e: EventRow) {
-  if (e.state) return e.district ? `${e.district}, ${e.state}` : e.state
-  if (e.india_distance_km > 0) return `${Math.round(e.india_distance_km)} km outside India`
-  return "India"
-}
 
 /** The page's headline is the data: what the last day looked like. */
 function Brief() {
@@ -136,7 +124,7 @@ function EventLog() {
                   const meta = HAZARDS[e.category]
                   return (
                     <li key={e.id}>
-                      <Link to={`/map?event=${e.id}&layers=${layerFor(e)}&days=30`}
+                      <Link to={eventHref(e)} viewTransition
                         className="group grid grid-cols-[3rem_minmax(0,1fr)] gap-x-3 rounded-md py-2 transition-colors duration-150 hover:bg-accent sm:-mx-2 sm:px-2">
                         <span className="tabular pt-px text-[13px] text-muted-foreground">{clock.format(new Date(e.started_at))}</span>
                         <span className="min-w-0">

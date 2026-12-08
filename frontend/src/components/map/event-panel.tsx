@@ -1,10 +1,16 @@
-import { useEffect, useRef } from "react"
+import { lazy, Suspense, useEffect, useRef } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ExternalLink, MapPin, X } from "lucide-react"
 import type { EventRow } from "@/lib/api"
 import { HAZARDS, SEVERITY_LABEL } from "@/lib/hazards"
 import { fmtAgo, fmtDateTime } from "@/lib/format"
 import { Badge } from "@/components/ui/badge"
+import { quakeDepthKm } from "@/lib/events"
+import { ShareButton } from "@/components/share-button"
+import { shareUrl } from "@/lib/share"
+
+// Three.js loads only when an earthquake is opened.
+const QuakeDepth = lazy(() => import("./quake-depth"))
 
 const SOURCE_NAME: Record<string, string> = {
   USGS: "USGS Earthquake Hazards Program",
@@ -42,7 +48,7 @@ export function EventPanel({ event, onClose }: { event: EventRow | null; onClose
           initial={reduce ? false : { opacity: 0, x: 12 }}
           animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: "easeOut" } }}
           exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 8, transition: { duration: 0.15, ease: "easeIn" } }}
-          className="absolute right-3 top-3 z-20 w-[min(360px,calc(100%-1.5rem))] rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
+          className="absolute right-3 top-3 z-20 max-h-[calc(100%-1.5rem)] w-[min(360px,calc(100%-1.5rem))] overflow-y-auto rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
         >
           <EventBody event={event} onClose={onClose} />
         </motion.aside>
@@ -54,6 +60,7 @@ export function EventPanel({ event, onClose }: { event: EventRow | null; onClose
 export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: () => void }) {
   const meta = HAZARDS[e.category]
   const place = [e.district, e.state].filter(Boolean).join(", ")
+  const depth = e.category === "earthquake" ? quakeDepthKm(e) : null
   return (
     <div>
       <div className="flex items-start gap-3">
@@ -97,12 +104,21 @@ export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: ()
 
       {e.description && <p className="mt-3 line-clamp-4 text-[13px] leading-relaxed text-muted-foreground">{e.description}</p>}
 
-      {e.source_url && (
-        <a href={e.source_url} target="_blank" rel="noreferrer noopener"
-          className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">
-          View at source <ExternalLink className="size-3.5" />
-        </a>
+      {depth != null && depth >= 0 && (
+        <Suspense fallback={<div className="mt-4 h-60 border-t" />}>
+          <QuakeDepth depthKm={depth} magnitude={e.severity_value} />
+        </Suspense>
       )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        {e.source_url ? (
+          <a href={e.source_url} target="_blank" rel="noreferrer noopener"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-primary hover:underline">
+            View at source <ExternalLink className="size-3.5" />
+          </a>
+        ) : <span />}
+        <ShareButton url={shareUrl("event", e.id)} title={e.title} />
+      </div>
     </div>
   )
 }
