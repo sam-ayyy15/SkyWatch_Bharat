@@ -162,9 +162,25 @@ def with_firms_catch_up(spec: SourceSpec, client: Any) -> SourceSpec:
     return replace(spec, fetch=lambda: firms.fetch_since(since, today=today))
 
 
+def retry_failed_late(
+    source_names: Sequence[str],
+    specs: Sequence[SourceSpec],
+    results: list[SourceResult],
+    client: Any | None,
+) -> None:
+    """Run each failed source in LATE_RETRY_SOURCES once more, after all the others.
+
+    A source that failed on a slow or briefly unavailable API often answers a few
+    minutes later. The retry's result replaces the first one."""
+    for i, name in enumerate(source_names):
+        if results[i].status == "failed" and name in config.LATE_RETRY_SOURCES:
+            logger.warning("%s: failed earlier in this run; retrying once", specs[i].name)
+            results[i] = run_source(specs[i], client)  # same spec: keeps FIRMS's catch-up
+
+
 def run(source_names: Sequence[str], *, dry_run: bool = False) -> list[SourceResult]:
     client = None if dry_run else db.get_client()
-    results = []
+    results, specs = [], []
     for name in source_names:
         spec = SOURCES[name]
         if name == "firms" and client is not None:
@@ -172,7 +188,9 @@ def run(source_names: Sequence[str], *, dry_run: bool = False) -> list[SourceRes
                 spec = with_firms_catch_up(spec, client)
             except Exception:  # fall back to the regular window
                 logger.exception("FIRMS: catch-up check failed; using the regular window")
+        specs.append(spec)
         results.append(run_source(spec, client))
+    retry_failed_late(source_names, specs, results, client)
     if client is not None and any(SOURCES[n].table == "events" for n in source_names):
         results.append(link_duplicates(client))
     for r in results:

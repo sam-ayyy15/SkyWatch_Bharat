@@ -98,6 +98,27 @@ def test_main_exit_codes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert pipeline.main(["--dry-run", "--no-log-file"]) == 1
 
 
+def test_failed_source_is_retried_at_the_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def flaky() -> list[Any]:
+        calls.append("gdacs")
+        if len(calls) == 1:
+            raise RuntimeError("HTTP 400 after 30 s")
+        return [event()]
+
+    def openaq_down() -> list[Any]:
+        calls.append("openaq")
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(pipeline, "SOURCES", {
+        "gdacs": spec(flaky), "openaq": spec(openaq_down, "OpenAQ"),
+    })  # fmt: skip
+    results = pipeline.run(["gdacs", "openaq"], dry_run=True)
+    assert calls == ["gdacs", "openaq", "gdacs"]  # OpenAQ (8-minute source) not retried
+    assert [r.status for r in results] == ["ok", "failed"]
+
+
 def test_missing_credentials_exit_2(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(db.config, "SUPABASE_URL", "")
     assert pipeline.main(["--no-log-file"]) == 2

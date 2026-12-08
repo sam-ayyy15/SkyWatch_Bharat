@@ -20,7 +20,7 @@ from typing import Any
 
 import requests
 
-from config import GDACS_HTTP_RETRY_WAIT_S, GDACS_LOOKBACK_DAYS, GDACS_TIMEOUT_S
+from config import GDACS_HTTP_RETRY_WAITS_S, GDACS_LOOKBACK_DAYS, GDACS_TIMEOUT_S
 from fetchers.common import float_or_none, to_utc
 from fetchers.http import get_with_retry
 from models import Category, EventRow, Severity
@@ -114,14 +114,17 @@ def transform(feature: dict[str, Any]) -> EventRow | None:
 
 
 def _get_page(params: dict[str, Any]) -> requests.Response:
-    """One page, with one retry of an HTTP error (GDACS's are often transient)."""
+    """One page. HTTP errors are retried after growing waits: they are usually a slow
+    uncached search that GDACS finishes and caches meanwhile (config)."""
     resp = get_with_retry("GDACS", ENDPOINT, params=params, timeout=GDACS_TIMEOUT_S)
-    if resp.status_code >= 400:
+    for wait in GDACS_HTTP_RETRY_WAITS_S:
+        if resp.status_code < 400:
+            break
         logger.warning(
-            "GDACS: HTTP %d on page %s, retrying once in %ds",
-            resp.status_code, params["pageNumber"], GDACS_HTTP_RETRY_WAIT_S,
+            "GDACS: HTTP %d on page %s, retrying in %ds",
+            resp.status_code, params["pageNumber"], wait,
         )  # fmt: skip
-        time.sleep(GDACS_HTTP_RETRY_WAIT_S)
+        time.sleep(wait)
         resp = get_with_retry("GDACS", ENDPOINT, params=params, timeout=GDACS_TIMEOUT_S)
     resp.raise_for_status()
     return resp

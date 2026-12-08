@@ -86,13 +86,14 @@ def test_pages_until_204(monkeypatch: pytest.MonkeyPatch) -> None:
     assert seen == [1, 2]
 
 
-def test_http_error_is_retried_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    answers = [FakeResp(None, 400, text="pool timeout"), FakeResp({"features": [feature()]})]
+def test_http_errors_are_retried_with_growing_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    slow = FakeResp(None, 400, text="Bad Request")  # a slow uncached search, cut off
+    answers = [slow, slow, FakeResp({"features": [feature()]})]
     sleeps: list[float] = []
     monkeypatch.setattr(gdacs, "get_with_retry", lambda *a, **k: answers.pop(0))
     monkeypatch.setattr(gdacs.time, "sleep", sleeps.append)
     assert len(gdacs.fetch()) == 1
-    assert sleeps == [gdacs.GDACS_HTTP_RETRY_WAIT_S]
+    assert sleeps == list(gdacs.GDACS_HTTP_RETRY_WAITS_S[:2])
 
 
 def test_persistent_http_error_fails_the_source(monkeypatch: pytest.MonkeyPatch) -> None:

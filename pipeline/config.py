@@ -45,7 +45,13 @@ EONET_LOOKBACK_DAYS = 90
 # (8-15 s, sometimes past 30 s), so the read timeout is long.
 GDACS_LOOKBACK_DAYS = 90
 GDACS_TIMEOUT_S = (15, 90)  # (connect, read)
-GDACS_HTTP_RETRY_WAIT_S = 30  # its 4xx/5xx are often transient database-pool errors
+# GDACS answers an uncached search slowly (1-70 s seen); on some network paths a slow
+# answer comes back as HTTP 400 after ~30 s. It keeps computing and caches the result,
+# so retries after a wait usually get a fast answer.
+GDACS_HTTP_RETRY_WAITS_S = (30, 60, 90)
+# Sources retried once more at the end of a run if they failed (by then a slow
+# source's cache is warm). OpenAQ is not: one run of it takes ~8 minutes.
+LATE_RETRY_SOURCES = frozenset({"usgs", "eonet", "gdacs", "firms"})
 
 # NASA FIRMS fire hotspots (key). VIIRS NOAA-20 near-real-time, 375 m pixels.
 # A 2-day window: NOAA-20 crosses India around 06:00-08:00 UTC, so a run before then
