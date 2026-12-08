@@ -166,9 +166,16 @@ export function AppShell() {
   // Runs inside the page-change commit, before the new page is captured for the
   // transition: scroll to the top, and record whether we turned forward or back.
   const prevN = useRef(section.n)
+  const prevFull = useRef(fullBleed)
+  const pastRef = useRef(false)
   useLayoutEffect(() => {
-    document.documentElement.dataset.dir = section.n < prevN.current ? "back" : "forward"
+    const root = document.documentElement
+    root.dataset.dir = section.n < prevN.current ? "back" : "forward"
+    // Entering or leaving the map with the masthead in view: the header slides away
+    // (or back) instead of the page turning sideways. See index.css.
+    root.dataset.vt = fullBleed !== prevFull.current && !pastRef.current ? "map" : ""
     prevN.current = section.n
+    prevFull.current = fullBleed
     if (!fullBleed) window.scrollTo({ top: 0 })
     // Move focus to the page for screen-reader users after navigation.
     document.getElementById("main")?.focus({ preventScroll: true })
@@ -191,6 +198,7 @@ export function AppShell() {
     io.observe(el)
     return () => { io.disconnect(); setPast(false) }
   }, [fullBleed])
+  useEffect(() => { pastRef.current = past }, [past])
   const showSmall = fullBleed || past
   const navAt = fullBleed ? "lg" : "md"
 
@@ -200,8 +208,12 @@ export function AppShell() {
         Skip to content
       </a>
 
-      {!fullBleed && <Ticker />}
-      {!fullBleed && <Masthead n={section.n} now={now} />}
+      {!fullBleed && (
+        <div className="masthead-block">
+          <Ticker />
+          <Masthead n={section.n} now={now} />
+        </div>
+      )}
 
       <div className={cn("sections-bar sticky top-0 z-50 bg-background", fullBleed ? "border-b-4 border-double rule-ink" : "border-b rule-ink")}>
         <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
@@ -209,7 +221,7 @@ export function AppShell() {
             showSmall ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0")} aria-hidden={!showSmall || undefined} inert={!showSmall || undefined}>
             <div className="min-w-0 overflow-hidden"><SmallName /></div>
           </div>
-          <nav aria-label="Sections" className={cn("hidden h-full items-stretch", navAt === "lg" ? "lg:flex" : "md:flex")}>
+          <nav aria-label="Sections" className={cn("sections-nav hidden h-full items-stretch", navAt === "lg" ? "lg:flex" : "md:flex")}>
             {SECTIONS.map(({ to, label, n, ...rest }) => (
               <NavLink key={to} to={to} end={"end" in rest} viewTransition
                 className={({ isActive }) => cn(

@@ -230,13 +230,40 @@
    running, the default plus-lighter blend would add the two cream pages into white. */
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-::view-transition-group(page) { animation: none; }
+html:not([data-vt="map"])::view-transition-group(page) { animation: none; }
 ::view-transition-old(page) { animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both; }
 ::view-transition-new(page) { animation: page-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both; }
 html { --turn: 24px; }
 html[data-dir="back"] { --turn: -24px; }
 @keyframes page-out { to { opacity: 0; transform: translateX(calc(var(--turn) * -0.5)); } }
 @keyframes page-in { from { opacity: 0; transform: translateX(var(--turn)); } }
+
+/* To and from the map, which has no masthead: the masthead (ticker included) slides
+   up out of view, the sections bar glides to the top of the window, and the page body
+   travels up with it, handing over to the map. The reverse runs on the way back.
+   Each piece is named, so the browser moves it from where it was to where it lands. */
+.masthead-block { view-transition-name: masthead; }
+.sections-bar { view-transition-name: sections; }
+/* The section links slide sideways to make room for the small name on the map,
+   rather than fading between two positions. */
+.sections-nav { view-transition-name: sections-nav; }
+::view-transition-group(sections), ::view-transition-group(masthead), ::view-transition-group(sections-nav) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-vt="map"]::view-transition-group(page) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  html[data-vt="map"]::view-transition-old(masthead) { animation: masthead-up 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
+  html[data-vt="map"]::view-transition-new(masthead) { animation: masthead-down 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
+  html[data-vt="map"]::view-transition-old(page) { animation: fade-out 180ms ease-in both; mix-blend-mode: normal; }
+  html[data-vt="map"]::view-transition-new(page) { animation: fade-in 240ms ease-out 80ms both; mix-blend-mode: normal; }
+}
+@keyframes masthead-up { to { transform: translateY(-100%); } }
+@keyframes masthead-down { from { transform: translateY(-100%); } }
+@keyframes fade-out { to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
 /* Search dialog */
