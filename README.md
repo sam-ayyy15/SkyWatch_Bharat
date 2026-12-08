@@ -153,6 +153,20 @@ Repository secrets (Settings -> Secrets and variables -> Actions):
 GitHub disables scheduled workflows after 60 days without repository activity; the
 Healthchecks.io check is what notices that.
 
+## Design decisions
+
+Choices that shape what the data includes, with the reason for each. The values live
+in `pipeline/config.py` unless noted.
+
+| Decision | Value | Why |
+|----------|-------|-----|
+| India's bounding box | 68.1-97.5 E, **6.5-37.1 N** | The southern edge at 6.5 N takes in the Nicobar Islands (Indira Point is 6.75 N); the box only narrows the source queries, and the official boundary decides what is kept. |
+| Validation at landing | `pipeline/validate.py` | Every record is checked (required fields, coordinates inside the box, timestamps with a zone and not in the future, known categories, units and severities) before it is stored. A bad row is dropped and logged with its reason; the rest of the batch still loads. |
+| What counts as "in India" | Point-in-polygon on the district boundaries, plus distance limits | Fires and air-quality stations must lie inside India (2 km coastal tolerance). Earthquakes and EONET events are kept within **100 km** of the border, since they are felt across it. Cyclones and storms are kept if their track came within **300 km**, since rain, wind and surge reach far inland. GDACS alerts already list India among the affected countries, so they need no distance limit. |
+| Air-quality stations | OpenAQ reference monitors only, up to **500** | Only fixed, reference-grade monitors (CPCB and state boards) reporting in the last 96 hours; low-cost and mobile sensors are left out. About 475 qualify today, so the cap leaves headroom while bounding the requests per run. |
+| GDACS alert levels | Green = **medium**, Orange = high, Red = extreme | GDACS only raises an alert for an event with potential impact, so even its lowest level is not "low". `low` stays for minor earthquakes and events. |
+| Retention in Supabase | Earthquakes, EONET, GDACS **365 days**; FIRMS and air quality **30 days**; run history 180 days | Events are few (a few hundred a year), so a year of history costs little. FIRMS brings ~45,000 hotspots a month at the October-November crop-burning peak, so 30 days keeps the database inside Supabase's free 500 MB; 30 days of air quality gives a month of pollutant trends. Older rows are archived to monthly SQLite files in private storage, never just deleted. |
+
 ## Dashboard
 
 `frontend/` is a static single-page app (React, TypeScript, Vite, Tailwind CSS, shadcn/ui)
