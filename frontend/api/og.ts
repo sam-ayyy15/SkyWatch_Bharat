@@ -1,23 +1,31 @@
 // /api/og?kind=event|state&id=… : the 1200×630 link-preview picture.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import satori from "satori"
-import { Resvg } from "@resvg/resvg-js"
 import { createElement as h, type ReactElement, type ReactNode } from "react"
 import { eventFacts, getEvent, getStateSummary, HAZARD, num, placeOf, stateBySlug, whenIST } from "./_data.js"
 
 const C = { bg: "#fafaf9", card: "#ffffff", text: "#1c1917", muted: "#57534e", border: "#e7e5e4", clay: "#b45309" }
 
-// Brand faces, shipped with the function (SIL Open Font License, see _fonts/); vercel.json
-// includes the folder, which sits at the same path under the function's working directory.
-const FONT_DIR = join(process.cwd(), "api", "_fonts")
-let fonts: Parameters<typeof satori>[1]["fonts"] | null = null
-function loadFonts() {
+// Fonts (SIL Open Font License) and resvg's WebAssembly build (MPL-2.0) ship with the
+// function: vercel.json includes _assets/, at the same path under the working directory.
+const ASSETS = join(process.cwd(), "api", "_assets")
+type Font = { name: string; weight: 400 | 600; style: "normal"; data: Buffer }
+let fonts: Font[] | null = null
+function loadFonts(): Font[] {
   fonts ??= [
-    { name: "Bricolage Grotesque", weight: 600, style: "normal", data: readFileSync(join(FONT_DIR, "bricolage-grotesque-latin-600-normal.woff")) },
-    { name: "Inter", weight: 400, style: "normal", data: readFileSync(join(FONT_DIR, "inter-latin-400-normal.woff")) },
+    { name: "Bricolage Grotesque", weight: 600, style: "normal", data: readFileSync(join(ASSETS, "bricolage-grotesque-latin-600-normal.woff")) },
+    { name: "Inter", weight: 400, style: "normal", data: readFileSync(join(ASSETS, "inter-latin-400-normal.woff")) },
   ]
   return fonts
+}
+
+// Heavy modules load on first use, inside the error handling below.
+let wasmReady: Promise<unknown> | null = null
+async function renderer() {
+  const resvg = await import("@resvg/resvg-wasm")
+  wasmReady ??= resvg.initWasm(readFileSync(join(ASSETS, "resvg.wasm")))
+  await wasmReady
+  return resvg.Resvg
 }
 const HEAD = { fontFamily: "Bricolage Grotesque", fontWeight: 600 }
 
@@ -82,6 +90,10 @@ export async function GET(request: Request) {
   let stage = "fonts"
   try {
     const f = loadFonts()
+    stage = "load satori"
+    const { default: satori } = await import("satori")
+    stage = "load resvg"
+    const Resvg = await renderer()
     stage = "layout"
     const svg = await satori((card ?? fallbackCard()) as ReactElement, { width: 1200, height: 630, fonts: f })
     stage = "png"

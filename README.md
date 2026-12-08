@@ -213,6 +213,7 @@ Share links (`/share/event/<id>`, `/share/state/<name>`) go through two small Ve
 functions in `frontend/api/`, because chat apps and social sites read link previews
 without running JavaScript. `share.ts` returns the preview tags and forwards people to
 the page; `og.ts` draws the 1200×630 preview picture with satori and resvg. Both only
-read, with the same publishable key. The fonts in `api/_fonts/` are Bricolage Grotesque
-and Inter, under the SIL Open Font License. These links work on Vercel, not under
+read, with the same publishable key. `api/_assets/` holds the fonts, Bricolage Grotesque
+and Inter (SIL Open Font License), and resvg's WebAssembly build (MPL-2.0). These links
+work on Vercel, not under
 `npm run dev`.

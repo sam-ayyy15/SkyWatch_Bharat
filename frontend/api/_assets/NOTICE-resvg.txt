@@ -1,0 +1,2 @@
+resvg.wasm is index_bg.wasm from @resvg/resvg-wasm 2.6.2 (https://github.com/thx/resvg-js),
+unmodified, licensed under the Mozilla Public License 2.0.

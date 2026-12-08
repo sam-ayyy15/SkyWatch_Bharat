@@ -50,7 +50,7 @@
   ],
   "functions": {
     "api/og.ts": {
-      "includeFiles": "api/_fonts/**",
+      "includeFiles": "api/_assets/**",
       "memory": 1024,
       "maxDuration": 15
     },
