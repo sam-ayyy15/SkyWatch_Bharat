@@ -64,10 +64,10 @@ export function CommandSearch() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Search" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
-        className="flex h-10 items-center gap-2 rounded-md px-2.5 text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground md:border md:bg-background md:pr-1.5">
-        <Search className="size-[18px] md:size-4" />
-        <span className="hidden text-[13px] md:inline">Search</span>
-        <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px] md:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        className="flex h-10 items-center gap-2 border bg-background px-2.5 pr-1.5 text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground">
+        <Search className="size-4" />
+        <span className="text-[13px]">Search</span>
+        <kbd className="border bg-muted px-1.5 py-0.5 font-sans text-[11px]">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <dialog ref={dialog} onClose={() => setOpen(false)} aria-label="Search"
         onClick={(e) => { if (e.target === dialog.current) setOpen(false) }}

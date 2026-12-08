@@ -123,6 +123,9 @@ export function MapView({
   const overlay = useRef<MapboxOverlay | null>(null)
   const { theme } = useTheme()
   const [ready, setReady] = useState(false)
+  // Hidden until the first complete frame (base map tiles and all), then faded in,
+  // so data never floats over an empty map. Shown anyway after 4 s on slow networks.
+  const [painted, setPainted] = useState(false)
   const highlightRef = useRef(highlightState)
   useEffect(() => { highlightRef.current = highlightState }, [highlightState])
 
@@ -152,11 +155,14 @@ export function MapView({
       addOfficialBoundaries(map, dark, highlightRef.current)
       setReady(true)
     })
+    map.once("load", () => setPainted(true))
+    const slow = setTimeout(() => setPainted(true), 4000)
     const deck = new MapboxOverlay({ interleaved: false, layers: [] })
     map.addControl(deck)
     overlay.current = deck
     onMap?.(map)
     return () => {
+      clearTimeout(slow)
       overlay.current = null
       map.remove()
       mapRef.current = null
@@ -223,7 +229,7 @@ export function MapView({
     // isolate: deck.gl's canvas sets a z-index; keep it inside this box, under overlays.
     <div className={cn("relative isolate overflow-hidden", className)}>
       {/* MapLibre makes this position:relative (unlayered CSS), so size it explicitly. */}
-      <div ref={container} className="h-full w-full" />
+      <div ref={container} className={cn("h-full w-full transition-opacity duration-300 ease-out motion-reduce:transition-none", painted ? "opacity-100" : "opacity-0")} />
       {children}
     </div>
   )

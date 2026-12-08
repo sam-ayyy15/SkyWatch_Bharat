@@ -1,6 +1,6 @@
 /** The site as a newspaper: each top-level page is a numbered section. */
 export const SECTIONS = [
-  { to: "/", label: "Front page", short: "Front", n: 1, end: true },
+  { to: "/", label: "Overview", short: "Overview", n: 1, end: true },
   { to: "/map", label: "Map", short: "Map", n: 2 },
   { to: "/analytics", label: "Analytics", short: "Analytics", n: 3 },
   { to: "/status", label: "Pipeline", short: "Pipeline", n: 4 },

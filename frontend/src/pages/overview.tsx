@@ -3,9 +3,10 @@ import { Link } from "react-router"
 import { AlertTriangle, CheckCircle2 } from "lucide-react"
 import { useAqiLatest, useEvents, useEventsDaily, useFirePoints, useSourceStatus, type EventRow } from "@/lib/api"
 import { HAZARDS } from "@/lib/hazards"
-import { eventHref, placeOf } from "@/lib/events"
+import { eventHref, placeOf, quakeDepthKm } from "@/lib/events"
+import { stateSlug } from "@/lib/states"
 import { bandFor } from "@/lib/cpcb"
-import { fmtAgo, fmtDateTime, fmtNumber, istDay } from "@/lib/format"
+import { fmtAgo, fmtDateTime, fmtDay, fmtNumber, istDay } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
 import { MapView } from "@/components/map/map-view"
 import { buildLayers } from "@/components/map/layers"
@@ -54,7 +55,7 @@ function Lead() {
   )
 }
 
-/** The first paragraph of the front page, with a drop cap. */
+/** The first paragraph of the overview, with a drop cap. */
 function LeadParagraph() {
   const events = useEvents()
   const [now] = useState(() => Date.now() / 1000)
@@ -100,6 +101,69 @@ function PreviewMap() {
         ))}
       </figcaption>
     </figure>
+  )
+}
+
+/** Two short stories under the lead: where the fires were, and the strongest quake. */
+function LeadBriefs() {
+  const fires = useFirePoints(7)
+  const events = useEvents()
+  const [now] = useState(() => Date.now() / 1000)
+
+  const states = useMemo(() => {
+    const by = new Map<string, number>()
+    for (const f of fires.data ?? []) if (f[3] > now - DAY && f[4]) by.set(f[4], (by.get(f[4]) ?? 0) + 1)
+    return [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  }, [fires.data, now])
+  const top = states[0]?.[1] ?? 1
+
+  const quake = useMemo(() => (events.data ?? [])
+    .filter((e) => e.category === "earthquake" && now - new Date(e.started_at).getTime() / 1000 < 30 * DAY)
+    .sort((a, b) => (b.severity_value ?? 0) - (a.severity_value ?? 0))[0], [events.data, now])
+  const depth = quake ? quakeDepthKm(quake) : null
+
+  return (
+    <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-0">
+      <section aria-labelledby="burn-h" className="min-w-0 md:pr-6">
+        <h2 id="burn-h" className="kicker border-b-2 rule-ink pb-1.5 text-[13px]">Where the fires burned</h2>
+        <p className="mt-2 text-[13px] italic text-muted-foreground">Hotspots in the last 24 hours, by state</p>
+        {!fires.data ? <Skeleton className="mt-3 h-32 w-full" /> : (
+          <ol className="mt-2">
+            {states.map(([name, n], i) => (
+              <li key={name}>
+                <Link to={`/state/${stateSlug(name)}`} viewTransition
+                  className="group grid grid-cols-[1.1rem_minmax(0,8.5rem)_minmax(0,1fr)_3.2rem] items-center gap-2 py-1.5 text-sm transition-colors duration-150 hover:bg-accent">
+                  <span className="tabular text-[12px] text-muted-foreground">{i + 1}</span>
+                  <span className="truncate font-bold group-hover:underline">{name}</span>
+                  <span aria-hidden className="h-2 bg-muted"><span className="block h-full" style={{ width: `${(n / top) * 100}%`, background: HAZARDS.fire.css }} /></span>
+                  <span className="tabular text-right font-bold">{fmtNumber(n)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      <section aria-labelledby="quake-h" className="min-w-0 md:border-l md:pl-6">
+        <h2 id="quake-h" className="kicker border-b-2 rule-ink pb-1.5 text-[13px]">Strongest earthquake, 30 days</h2>
+        {!events.data ? <Skeleton className="mt-3 h-32 w-full" /> : !quake ? (
+          <p className="mt-3 text-sm italic text-muted-foreground">No earthquakes in or near India in the past 30 days.</p>
+        ) : (
+          <Link to={eventHref(quake)} viewTransition className="group mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 transition-colors duration-150 hover:bg-accent">
+            <span className="font-display text-[3.4rem] font-bold leading-[0.9] tabular" style={{ color: HAZARDS.earthquake.css }}>
+              {(quake.severity_value ?? 0).toFixed(1)}
+            </span>
+            <span className="min-w-0">
+              <span className="kicker block text-[11px] text-muted-foreground">Magnitude · {fmtDay(quake.started_at)}</span>
+              <span className="mt-1 block font-heading text-[17px] font-bold leading-snug group-hover:underline">{quake.title}</span>
+            </span>
+            <span className="col-span-2 mt-2 block text-[14px] leading-relaxed">
+              {placeOf(quake)}{depth != null ? <>. It started {depth.toFixed(0)} km below the surface, {depth < 70 ? "a shallow quake" : depth < 300 ? "an intermediate-depth quake" : "a deep quake"}.</> : "."}
+              <span className="text-muted-foreground"> USGS.</span>
+            </span>
+          </Link>
+        )}
+      </section>
+    </div>
   )
 }
 
@@ -361,6 +425,7 @@ export default function OverviewPage() {
           <div className="mt-5 columns-1 gap-8 md:columns-2 [column-rule:1px_solid_var(--border)]">
             <LeadParagraph />
           </div>
+          <LeadBriefs />
         </div>
         <div className="min-w-0 lg:border-l lg:pl-8">
           <EventLog />

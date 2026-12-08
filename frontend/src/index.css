@@ -84,6 +84,7 @@
     --input: #b9af9e;
     --ring: #a64b07;
     --rule: #191714;
+    --ink-accent: #e8915a; /* clay that reads on the reversed (ink) footer */
     --chart-1: #257de0;
     --chart-2: #f47230;
     --chart-3: #00b894;
@@ -128,6 +129,7 @@
     --input: #4b453c;
     --ring: #e8915a;
     --rule: #ede7db;
+    --ink-accent: #a64b07;
     --chart-1: #338ced;
     --chart-2: #e76624;
     --chart-3: #00a888;
@@ -154,8 +156,11 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Laptop-only: phones and tablets get the same layout scaled down (viewport
+     width=1280 in index.html), and narrow windows scroll rather than reflow. */
   html {
     @apply font-sans;
+    min-width: 1024px;
     color-scheme: light;
   }
   html.dark {
@@ -219,23 +224,29 @@
 }
 .timeline-range:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
 
-/* Page transitions (React Router + the View Transitions API): the page content
-   crossfades while the header stays put. Browsers without the API just switch. */
-#masthead { view-transition-name: masthead; }
-.sections-bar { view-transition-name: sections-bar; }
-::view-transition-old(root) { animation: vt-out 120ms ease-in both; }
-::view-transition-new(root) { animation: vt-in 200ms ease-out both; }
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(6px); } }
+/* Page transitions (React Router + the View Transitions API). The masthead and
+   sections bar stay still; only the page body turns, sideways by page number:
+   forward slides in from the right, back from the left. Browsers without the API
+   just switch pages. */
+#main { view-transition-name: page; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page) { animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both; }
+::view-transition-new(page) { animation: page-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both; }
+html { --turn: 24px; }
+html[data-dir="back"] { --turn: -24px; }
+@keyframes page-out { to { opacity: 0; transform: translateX(calc(var(--turn) * -0.5)); } }
+@keyframes page-in { from { opacity: 0; transform: translateX(var(--turn)); } }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* Search dialog */
 .search-dialog::backdrop { background: rgb(12 10 9 / 0.45); }
 .search-dialog[open] { animation: dlg-in 150ms ease-out; }
-.search-dialog[open]::backdrop { animation: vt-out 150ms ease-out reverse; }
+.search-dialog[open]::backdrop { animation: fade-in 150ms ease-out; }
 @keyframes dlg-in { from { opacity: 0; transform: translateY(-6px); } }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(root), ::view-transition-new(root),
+  ::view-transition-old(*), ::view-transition-new(*),
   ::view-transition-group(*), .search-dialog[open], .search-dialog[open]::backdrop { animation: none; }
 }
 
@@ -245,3 +256,26 @@
 .news-sections .section-no::before { content: counter(news-section, decimal-leading-zero); }
 /* The page header already ends in a double rule. */
 .news-sections > section:first-child > .section-head { border-top: 0; padding-top: 0; }
+
+/* Footer: a running ticker, a nameplate whose letters rise into view, and contents
+   rows whose dotted leader fills with clay on hover. */
+.ticker-track { animation: ticker var(--ticker-time, 60s) linear infinite; }
+.ticker:hover .ticker-track, .ticker:focus-within .ticker-track, .ticker.is-paused .ticker-track { animation-play-state: paused; }
+@keyframes ticker { to { transform: translateX(-50%); } }
+
+.nameplate-ch { transform: translateY(105%); transition: transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1); transition-delay: calc(var(--i) * 32ms); }
+.nameplate.is-shown .nameplate-ch { transform: none; }
+
+.toc-leader::after {
+  content: ""; position: absolute; inset: auto 0 -2px 0; border-bottom: 2px dotted var(--ink-accent);
+  transform: scaleX(0); transform-origin: left; transition: transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.toc-row:hover .toc-leader::after, .toc-row:focus-visible .toc-leader::after { transform: scaleX(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ticker-track { animation: none; }
+  .ticker { overflow-x: auto; }
+  .ticker-toggle { display: none; }
+  .nameplate-ch { transform: none; transition: none; }
+  .toc-leader::after { transition: none; }
+}
