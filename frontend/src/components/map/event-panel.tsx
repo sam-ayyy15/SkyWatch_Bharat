@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { ExternalLink, MapPin, X } from "lucide-react"
 import type { EventRow } from "@/lib/api"
@@ -19,20 +20,29 @@ function severityLine(e: EventRow) {
   return `${e.severity_value.toLocaleString("en-IN")}${unit}`
 }
 
+/** A non-modal details panel: the map stays usable; Escape or the close button dismisses it. */
 export function EventPanel({ event, onClose }: { event: EventRow | null; onClose: () => void }) {
   const reduce = useReducedMotion()
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!event) return
+    ref.current?.focus({ preventScroll: true })
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [event, onClose])
   return (
     <AnimatePresence>
       {event && (
         <motion.aside
+          ref={ref}
           key={event.id}
-          role="dialog"
-          aria-label={event.title}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24, scale: 0.98 }}
-          animate={{ opacity: 1, x: 0, scale: 1 }}
-          exit={reduce ? { opacity: 0 } : { opacity: 0, x: 16, transition: { duration: 0.15 } }}
-          transition={{ type: "spring", stiffness: 380, damping: 32 }}
-          className="absolute right-3 top-3 z-20 w-[min(360px,calc(100%-1.5rem))] rounded-2xl border bg-popover/95 p-4 text-popover-foreground shadow-2xl backdrop-blur-xl"
+          tabIndex={-1}
+          aria-label={`Details: ${event.title}`}
+          initial={reduce ? false : { opacity: 0, x: 12 }}
+          animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: "easeOut" } }}
+          exit={reduce ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, x: 8, transition: { duration: 0.15, ease: "easeIn" } }}
+          className="absolute right-3 top-3 z-20 w-[min(360px,calc(100%-1.5rem))] rounded-xl border bg-popover p-5 text-popover-foreground shadow-lg outline-none"
         >
           <EventBody event={event} onClose={onClose} />
         </motion.aside>
@@ -43,20 +53,18 @@ export function EventPanel({ event, onClose }: { event: EventRow | null; onClose
 
 export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: () => void }) {
   const meta = HAZARDS[e.category]
-  const Icon = meta.icon
   const place = [e.district, e.state].filter(Boolean).join(", ")
   return (
     <div>
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl" style={{ background: `color-mix(in oklch, ${meta.css} 18%, transparent)`, color: meta.css }}>
-          <Icon className="size-5" />
-        </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{meta.label} · {e.source}</p>
-          <h3 className="mt-0.5 text-[15px] font-semibold leading-snug">{e.title}</h3>
+          <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <span aria-hidden className="size-2.5 rounded-full" style={{ background: meta.css }} />{meta.label} · {e.source}
+          </p>
+          <h2 className="mt-1 text-lg font-semibold leading-snug">{e.title}</h2>
         </div>
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Close details" className="-mr-1 -mt-1 grid size-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground">
+          <button type="button" onClick={onClose} aria-label="Close details" className="-mr-2 -mt-2 grid size-9 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground">
             <X className="size-4" />
           </button>
         )}
@@ -70,7 +78,7 @@ export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: ()
         {severityLine(e) && <Badge variant="outline" className="tabular">{severityLine(e)}</Badge>}
       </div>
 
-      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13px]">
+      <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t pt-4 text-[13px]">
         <dt className="text-muted-foreground">Started</dt>
         <dd>{fmtDateTime(e.started_at)} <span className="text-muted-foreground">({fmtAgo(e.started_at)})</span></dd>
         {e.closed_at && (<><dt className="text-muted-foreground">Ended</dt><dd>{fmtDateTime(e.closed_at)}</dd></>)}
@@ -80,7 +88,7 @@ export function EventBody({ event: e, onClose }: { event: EventRow; onClose?: ()
           {place || (e.india_distance_km > 0 ? `${Math.round(e.india_distance_km)} km from India's border` : "India")}
         </dd>
         <dt className="text-muted-foreground">Position</dt>
-        <dd className="font-mono text-xs tabular">{e.latitude.toFixed(3)}°N, {e.longitude.toFixed(3)}°E</dd>
+        <dd className="tabular">{e.latitude.toFixed(3)}°N, {e.longitude.toFixed(3)}°E</dd>
         <dt className="text-muted-foreground">Source</dt>
         <dd>{SOURCE_NAME[e.source] ?? e.source}</dd>
         <dt className="text-muted-foreground">Checked</dt>

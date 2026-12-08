@@ -4,14 +4,15 @@ export type Theme = "dark" | "light"
 const KEY = "skywatch-theme"
 
 const ThemeContext = createContext<{ theme: Theme; toggle: () => void }>({
-  theme: "dark",
+  theme: "light",
   toggle: () => {},
 })
 
 function initialTheme(): Theme {
   const saved = localStorage.getItem(KEY)
   if (saved === "dark" || saved === "light") return saved
-  return "dark" // the dashboard is designed dark-first; light is one click away
+  // No saved choice: follow the system setting, light when there is none.
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

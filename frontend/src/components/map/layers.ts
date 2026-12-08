@@ -235,8 +235,8 @@ const box = (html: string) => ({
   className: "deck-tooltip",
   style: {
     background: "var(--popover)", color: "var(--popover-foreground)", border: "1px solid var(--border)",
-    borderRadius: "10px", padding: "8px 10px", fontSize: "12px", lineHeight: "1.45",
-    boxShadow: "0 10px 30px rgba(0,0,0,0.3)", maxWidth: "260px", fontFamily: "Inter Variable, sans-serif",
+    borderRadius: "6px", padding: "8px 10px", fontSize: "12px", lineHeight: "1.45",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.12)", maxWidth: "260px", fontFamily: "Inter Variable, sans-serif",
   },
 })
 
@@ -260,7 +260,7 @@ export function tooltipFor(info: PickingInfo) {
     return box(
       `<b>${esc(r.location_name ?? r.city ?? "Station")}</b><br/>` +
       `${POLLUTANTS[r.parameter].short} <b>${r.value}</b> ${esc(r.unit)} ` +
-      `<span style="background:${band.color};color:${band.text};border-radius:6px;padding:0 6px;font-size:11px">${band.name}</span><br/>` +
+      `<span style="background:${band.color};color:${band.text};border-radius:2px;padding:0 5px;font-size:11px">${band.name}</span><br/>` +
       `<span style="opacity:.7">single reading, ${fmtDateTime(r.recorded_at)}</span>`,
     )
   }

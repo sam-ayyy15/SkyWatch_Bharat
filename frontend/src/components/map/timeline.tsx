@@ -58,7 +58,7 @@ export function Timeline({
   const pct = ((value - start) / span) * 100
 
   return (
-    <div className="glass flex items-center gap-3 rounded-2xl px-3 py-2.5 shadow-xl">
+    <div className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 shadow-sm">
       <button
         type="button"
         onClick={() => {
@@ -66,24 +66,24 @@ export function Timeline({
           onPlaying(!playing)
         }}
         aria-label={playing ? "Pause playback" : "Play the last days"}
-        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_0_24px_-6px_var(--primary)] transition-transform active:scale-95"
+        className="grid size-10 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary/90"
       >
         {playing ? <Pause className="size-4" /> : <Play className="ml-0.5 size-4" />}
       </button>
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
           <span className="tabular font-medium text-foreground">
-            {cursor === null ? "All of the window" : fmtDateTime(new Date(value * 1000).toISOString())}
+            {cursor === null ? "Whole window" : fmtDateTime(new Date(value * 1000).toISOString())}
           </span>
-          <span className="hidden sm:inline">{cursor === null ? "Press play to replay it" : "Showing the 24 h up to this moment"}</span>
+          <span className="hidden sm:inline">{cursor === null ? "Fire hotspots per hour. Press play to replay." : "Showing the 24 hours up to this moment"}</span>
         </div>
         <div className="relative h-8">
           <div aria-hidden className="absolute inset-x-0 bottom-0 flex h-6 items-end gap-px">
             {bins.map((b, i) => (
               <span
                 key={i}
-                className={cn("flex-1 rounded-[1px] transition-colors", (i / bins.length) * 100 <= pct ? "bg-[var(--fire)]" : "bg-muted-foreground/25")}
-                style={{ height: `${Math.max(4, (b / max) * 100)}%`, opacity: 0.35 + 0.65 * (b / max) }}
+                className={cn("flex-1 rounded-t-[1px]", (i / bins.length) * 100 <= pct ? "bg-[var(--fire)]" : "bg-muted-foreground/30")}
+                style={{ height: `${Math.max(4, (b / max) * 100)}%` }}
               />
             ))}
           </div>
@@ -105,7 +105,7 @@ export function Timeline({
         onClick={() => { onPlaying(false); onCursor(null) }}
         disabled={cursor === null}
         aria-label="Show the whole window"
-        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-40"
+        className="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground disabled:cursor-default disabled:opacity-40"
       >
         <RotateCcw className="size-4" />
       </button>

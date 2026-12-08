@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import type { PickingInfo } from "@deck.gl/core"
-import { Box, ChevronDown, Flame, Hexagon, Layers, Loader2, Sparkles } from "lucide-react"
+import { ChevronDown, Loader2 } from "lucide-react"
 import { useAqiLatest, useEvents, useFirePoints, type EventRow, type Pollutant } from "@/lib/api"
 import { AIR, HAZARDS, LAYER_CATEGORIES, type LayerKey } from "@/lib/hazards"
 import { BANDS, POLLUTANTS, POLLUTANT_ORDER } from "@/lib/cpcb"
@@ -12,20 +11,21 @@ import { MapView } from "@/components/map/map-view"
 import { buildLayers, tooltipFor, type FireMode } from "@/components/map/layers"
 import { EventPanel } from "@/components/map/event-panel"
 import { Timeline } from "@/components/map/timeline"
+import { Segmented } from "@/components/chart-card"
 import { cn } from "@/lib/utils"
 
-const LAYERS: { key: LayerKey; label: string; css: string; icon: typeof Flame }[] = [
-  { key: "fires", label: "Fires", css: HAZARDS.fire.css, icon: HAZARDS.fire.icon },
-  { key: "earthquakes", label: "Earthquakes", css: HAZARDS.earthquake.css, icon: HAZARDS.earthquake.icon },
-  { key: "floods", label: "Floods & alerts", css: HAZARDS.flood.css, icon: HAZARDS.flood.icon },
-  { key: "cyclones", label: "Cyclones", css: HAZARDS.cyclone.css, icon: HAZARDS.cyclone.icon },
-  { key: "air", label: "Air pollution", css: AIR.css, icon: AIR.icon },
+const LAYERS: { key: LayerKey; label: string; css: string }[] = [
+  { key: "fires", label: "Fire hotspots", css: HAZARDS.fire.css },
+  { key: "earthquakes", label: "Earthquakes", css: HAZARDS.earthquake.css },
+  { key: "floods", label: "Floods and alerts", css: HAZARDS.flood.css },
+  { key: "cyclones", label: "Cyclones", css: HAZARDS.cyclone.css },
+  { key: "air", label: "Air pollution", css: AIR.css },
 ]
 const DAY_OPTIONS = [1, 3, 7, 14, 30]
-const FIRE_MODES: { key: FireMode; label: string; icon: typeof Flame }[] = [
-  { key: "heat", label: "Heat", icon: Sparkles },
-  { key: "hex", label: "Hexbins", icon: Hexagon },
-  { key: "points", label: "Points", icon: Flame },
+const FIRE_MODES: { value: FireMode; label: string }[] = [
+  { value: "heat", label: "Heat" },
+  { value: "hex", label: "Hexbins" },
+  { value: "points", label: "Points" },
 ]
 
 function parseLayers(v: string | null): Record<LayerKey, boolean> {
@@ -36,7 +36,6 @@ function parseLayers(v: string | null): Record<LayerKey, boolean> {
 export default function MapPage() {
   const [params, setParams] = useSearchParams()
   const { theme } = useTheme()
-  const reduce = useReducedMotion()
 
   // State that is worth sharing lives in the URL (deep links).
   const visible = useMemo(() => parseLayers(params.get("layers")), [params])
@@ -128,117 +127,80 @@ export default function MapPage() {
         onClick={onClick}
         focus={selected ? [selected.longitude, selected.latitude] : null}
       >
-        <AnimatePresence>
-          {loading && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="glass absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-3 py-1.5 text-xs" role="status">
-              <Loader2 className="size-3.5 animate-spin" /> Loading map data…
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {loading && (
+          <div role="status" className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-xs shadow-sm">
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Loading map data…
+          </div>
+        )}
       </MapView>
 
       {/* Layer panel */}
-      <motion.div
-        initial={reduce ? false : { opacity: 0, x: -16 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.35 }}
-        className={cn("glass absolute left-3 top-3 z-10 w-[min(300px,calc(100%-1.5rem))] rounded-2xl shadow-2xl", selected && "max-sm:hidden")}
-      >
-        <button type="button" onClick={() => setPanelOpen((v) => !v)} aria-expanded={panelOpen}
-          className="flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-sm font-semibold">
-          <Layers className="size-4 text-primary" /> Layers
-          <span className="ml-auto text-xs font-normal text-muted-foreground">last {days} day{days > 1 ? "s" : ""}</span>
-          <ChevronDown className={cn("size-4 transition-transform", !panelOpen && "-rotate-90")} />
+      <section aria-label="Map layers"
+        className={cn("absolute left-3 top-3 z-10 w-[min(292px,calc(100%-1.5rem))] rounded-lg border bg-card shadow-sm", selected && "max-sm:hidden")}>
+        <button type="button" onClick={() => setPanelOpen((v) => !v)} aria-expanded={panelOpen} aria-controls="layer-panel"
+          className="flex w-full items-center gap-2 px-4 py-3 text-left">
+          <span className="font-heading text-[15px] font-semibold">Layers</span>
+          <span className="ml-auto text-xs text-muted-foreground">last {days} day{days > 1 ? "s" : ""}</span>
+          <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-150", !panelOpen && "-rotate-90")} />
         </button>
-        <AnimatePresence initial={false}>
-          {panelOpen && (
-            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: reduce ? 0 : 0.2 }} className="overflow-hidden">
-              <div className="max-h-[calc(100dvh-14rem)] space-y-4 overflow-y-auto px-3 pb-4">
-                <ul className="space-y-1">
-                  {LAYERS.map(({ key, label, css, icon: Icon }) => (
-                    <li key={key}>
-                      <button type="button" role="switch" aria-checked={visible[key]} onClick={() => toggle(key)}
-                        className={cn("flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
-                          visible[key] ? "bg-accent/70" : "opacity-60 hover:bg-accent/40 hover:opacity-100")}>
-                        <span className="grid size-7 place-items-center rounded-lg" style={{ background: `color-mix(in oklch, ${css} 18%, transparent)`, color: css }}>
-                          <Icon className="size-3.5" />
-                        </span>
-                        <span className="flex-1">{label}</span>
-                        <span className="tabular text-xs text-muted-foreground">{fmtNumber(counts[key])}</span>
-                        <span className={cn("relative h-5 w-9 rounded-full transition-colors", visible[key] ? "bg-primary" : "bg-muted-foreground/30")}>
-                          <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform", visible[key] ? "translate-x-4.5" : "translate-x-0.5")} />
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+        {panelOpen && (
+          <div id="layer-panel" className="max-h-[calc(100dvh-14rem)] space-y-5 overflow-y-auto border-t px-4 pb-4 pt-3">
+            <ul className="-mx-1.5">
+              {LAYERS.map(({ key, label, css }) => (
+                <li key={key}>
+                  <button type="button" role="switch" aria-checked={visible[key]} onClick={() => toggle(key)}
+                    className="flex w-full items-center gap-3 rounded-md px-1.5 py-2 text-left text-sm transition-colors duration-150 hover:bg-accent">
+                    <span aria-hidden className={cn("size-3 shrink-0 rounded-full border-2", !visible[key] && "bg-transparent")}
+                      style={{ borderColor: css, background: visible[key] ? css : undefined }} />
+                    <span className={cn("flex-1", !visible[key] && "text-muted-foreground")}>{label}</span>
+                    <span className="tabular text-xs text-muted-foreground">{fmtNumber(counts[key])}</span>
+                    <Switch on={visible[key]} />
+                  </button>
+                </li>
+              ))}
+            </ul>
 
-                <fieldset>
-                  <legend className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Window</legend>
-                  <div className="grid grid-cols-5 gap-1 rounded-xl bg-muted/60 p-1">
-                    {DAY_OPTIONS.map((d) => (
-                      <button key={d} type="button" aria-pressed={days === d}
-                        onClick={() => { setCursor(null); setPlaying(false); set({ days: String(d) }) }}
-                        className={cn("cursor-pointer rounded-lg py-1.5 text-xs font-medium transition-colors", days === d ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                        {d}d
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
+            <div>
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">Time window</p>
+              <Segmented label="Time window" className="grid w-full grid-cols-5" value={days}
+                onChange={(d) => { setCursor(null); setPlaying(false); set({ days: String(d) }) }}
+                options={DAY_OPTIONS.map((d) => ({ value: d, label: `${d} d` }))} />
+            </div>
 
-                {visible.fires && (
-                  <fieldset>
-                    <legend className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Fire hotspots as</legend>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">
-                      {FIRE_MODES.map(({ key, label, icon: Icon }) => (
-                        <button key={key} type="button" aria-pressed={fireMode === key} onClick={() => set({ fires: key })}
-                          className={cn("flex cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors", fireMode === key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                          <Icon className="size-3" /> {label}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
-
-                {visible.air && (
-                  <fieldset>
-                    <legend className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Pollutant</legend>
-                    <div className="flex flex-wrap gap-1">
-                      {POLLUTANT_ORDER.map((p) => (
-                        <button key={p} type="button" aria-pressed={pollutant === p} onClick={() => set({ pollutant: p })}
-                          className={cn("cursor-pointer rounded-full border px-2.5 py-1 text-xs transition-colors", pollutant === p ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-                          {POLLUTANTS[p].short}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mt-2 px-1 text-[11px] leading-snug text-muted-foreground">
-                      Latest single reading per station in {POLLUTANTS[pollutant].unit}, coloured by the CPCB band it falls in. Indicative only: not an AQI.
-                    </p>
-                  </fieldset>
-                )}
-
-                <button type="button" role="switch" aria-checked={threeD} onClick={() => set({ "3d": threeD ? null : "1" })}
-                  className={cn("flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors", threeD ? "border-primary/60 bg-primary/10" : "hover:bg-accent/40")}>
-                  <Box className="size-4 text-primary" />
-                  <span className="flex-1 text-left">3D view<span className="block text-[11px] text-muted-foreground">Extruded fire hexbins and pollution columns</span></span>
-                  <span className={cn("relative h-5 w-9 rounded-full transition-colors", threeD ? "bg-primary" : "bg-muted-foreground/30")}>
-                    <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform", threeD ? "translate-x-4.5" : "translate-x-0.5")} />
-                  </span>
-                </button>
+            {visible.fires && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Show fire hotspots as</p>
+                <Segmented label="Show fire hotspots as" className="grid w-full grid-cols-3" value={fireMode}
+                  onChange={(m) => set({ fires: m })} options={FIRE_MODES} />
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.div>
+            )}
 
-      {/* Legend */}
+            {visible.air && (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Pollutant</p>
+                <Segmented label="Pollutant" className="grid w-full grid-cols-4" value={pollutant}
+                  onChange={(v) => set({ pollutant: v })} options={POLLUTANT_ORDER.map((v) => ({ value: v, label: POLLUTANTS[v].short }))} />
+                <p className="mt-2 text-xs leading-snug text-muted-foreground">
+                  Latest single reading per station in {POLLUTANTS[pollutant].unit}, coloured by the CPCB band it falls in. Indicative only: not an AQI.
+                </p>
+              </div>
+            )}
+
+            <button type="button" role="switch" aria-checked={threeD} onClick={() => set({ "3d": threeD ? null : "1" })}
+              className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-3 rounded-md border-t px-1.5 pb-1 pt-4 text-left text-sm">
+              <span className="flex-1">3D view<span className="block text-xs text-muted-foreground">Raises fire hexbins and pollution columns</span></span>
+              <Switch on={threeD} />
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Legends */}
       <div className="pointer-events-none absolute right-3 top-3 z-10 hidden flex-col items-end gap-2 sm:flex">
         {visible.air && (
-          <div className="glass pointer-events-auto rounded-xl px-3 py-2 text-[11px]">
-            <p className="mb-1 font-medium">{POLLUTANTS[pollutant].short} band (CPCB, indicative)</p>
-            <div className="flex overflow-hidden rounded-md">
+          <div className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-[11px] shadow-sm">
+            <p className="mb-1.5 font-medium">{POLLUTANTS[pollutant].short} band, CPCB (indicative)</p>
+            <div className="flex overflow-hidden rounded-sm">
               {BANDS.map((b) => (
                 <span key={b.name} className="px-1.5 py-0.5" style={{ background: b.color, color: b.text }}>{b.name}</span>
               ))}
@@ -246,10 +208,10 @@ export default function MapPage() {
           </div>
         )}
         {visible.fires && (
-          <div className="glass pointer-events-auto rounded-xl px-3 py-2 text-[11px]">
-            <p className="mb-1 font-medium">Fire intensity (radiative power)</p>
-            <div className="h-2 w-48 rounded-full" style={{ background: "linear-gradient(90deg,#ffeca0,#ffc457,#ff9130,#f45c20,#d63031,#96143c)" }} />
-            <div className="mt-0.5 flex justify-between text-muted-foreground"><span>low</span><span>high</span></div>
+          <div className="pointer-events-auto rounded-lg border bg-card px-3 py-2 text-[11px] shadow-sm">
+            <p className="mb-1.5 font-medium">Fire radiative power</p>
+            <div className="h-2 w-44 rounded-sm" style={{ background: "linear-gradient(90deg,#ffeca0,#ffc457,#ff9130,#f45c20,#d63031,#96143c)" }} />
+            <div className="mt-1 flex justify-between text-muted-foreground"><span>Low</span><span>High</span></div>
           </div>
         )}
       </div>
@@ -261,5 +223,14 @@ export default function MapPage() {
 
       <EventPanel event={selected} onClose={() => set({ event: null })} />
     </div>
+  )
+}
+
+/** The visual half of a switch; the button around it carries role="switch". */
+function Switch({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={cn("relative h-5 w-9 shrink-0 rounded-full transition-colors duration-150", on ? "bg-primary" : "bg-input")}>
+      <span className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-150", on ? "translate-x-[18px]" : "translate-x-0.5")} />
+    </span>
   )
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Calculator, Info } from "lucide-react"
+import { Info } from "lucide-react"
 import {
   useAqiCityDay, useAqiCityDaily, useAqiStateDaily, useEvents, useEventsDaily, type Pollutant,
 } from "@/lib/api"
@@ -9,7 +9,7 @@ import { fmtDateTime, fmtDay, fmtNumber, istDay } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
 import { EChart, axisStyle, baseOption, chartTheme } from "@/components/charts/echart"
 import { ChartCard, Segmented } from "@/components/chart-card"
-import { Page, Panel } from "@/components/page"
+import { Page, Panel, SectionHead } from "@/components/page"
 import { Skeleton } from "@/components/ui/skeleton"
 
 const SLOTS = CHART_ORDER.map((h) => CHART_COLORS[h]) // generic categorical slots, validated order
@@ -50,7 +50,7 @@ function FireTrend() {
     }],
   }), [dark, days, counts, color])
   return (
-    <ChartCard index={0} className="lg:col-span-2" title="Fire hotspots per day"
+    <ChartCard title="Fire hotspots per day"
       subtitle={`NASA FIRMS VIIRS detections in India, last 30 days (IST). Peak ${fmtNumber(peak)} on ${days[counts.indexOf(peak)] ? fmtDay(days[counts.indexOf(peak)]) : "—"}.`}
       chart={isLoading ? <Skeleton className="h-72 w-full" /> : <EChart option={option} label={`Daily fire hotspots over 30 days, peaking at ${peak}`} />}
       table={{ columns: ["Day", "Hotspots"], rows: days.map((d, i) => [fmtDay(d), counts[i]]).reverse() }} />
@@ -82,7 +82,7 @@ function FiresByState() {
     }],
   }), [dark, rows, color, t])
   return (
-    <ChartCard index={1} title="Fires by state" subtitle={`Top 12 states, last ${days} days`}
+    <ChartCard title="Fires by state" subtitle={`Top 12 states, last ${days} days`}
       action={<Segmented label="Window" value={days} onChange={setDays} options={[{ value: 7, label: "7d" }, { value: 30, label: "30d" }]} />}
       chart={isLoading ? <Skeleton className="h-80 w-full" /> : <EChart className="h-80" option={option} label={`States with most fire hotspots: ${rows.slice(0, 3).map((r) => r[0]).join(", ")}`} />}
       table={{ columns: ["State", "Hotspots"], rows }} />
@@ -119,18 +119,18 @@ function EventFrequency() {
     grid: { left: 36, right: 12, top: 36, bottom: 56 },
     legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: t.text, fontSize: 12 } },
     tooltip: { ...baseOption(dark).tooltip as object, trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)" } } },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: "transparent", fillerColor: dark ? "rgba(120,160,255,0.15)" : "rgba(37,125,224,0.12)", textStyle: { color: t.muted } }],
+    dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: "transparent", fillerColor: dark ? "rgba(232,145,90,0.16)" : "rgba(180,83,9,0.10)", textStyle: { color: t.muted } }],
     xAxis: { type: "category", data: weeks.map((w) => `w/c ${fmtDay(w)}`), ...axisStyle(dark), splitLine: { show: false } },
     yAxis: { type: "value", minInterval: 1, ...axisStyle(dark) },
     series: series.map(({ h, values }) => ({
       name: HAZARDS[h].plural,
       type: "bar", stack: "events", data: values, barMaxWidth: 14,
-      itemStyle: { color: CHART_COLORS[h][dark ? "dark" : "light"], borderColor: dark ? "#151b2b" : "#ffffff", borderWidth: 1 },
+      itemStyle: { color: CHART_COLORS[h][dark ? "dark" : "light"], borderColor: dark ? "#1e1b19" : "#ffffff", borderWidth: 1 },
       emphasis: { focus: "series" },
     })),
   }), [dark, weeks, series, t])
   return (
-    <ChartCard index={2} className="lg:col-span-3" title="Event frequency"
+    <ChartCard title="Event frequency"
       subtitle="Earthquakes, wildfires (NASA EONET), floods, cyclones and droughts per week over the last year. Drag or scroll to zoom. Satellite fire hotspots are charted separately."
       chart={isLoading ? <Skeleton className="h-80 w-full" /> : <EChart className="h-80" option={option} label="Weekly count of natural events by type over the last year" />}
       table={{ columns: ["Week of", ...series.map((s) => HAZARDS[s.h].plural)], rows: weeks.map((w, i) => [fmtDay(w), ...series.map((s) => s.values[i])]).filter((r) => r.slice(1).some((v) => Number(v) > 0)).reverse() }} />
@@ -158,12 +158,12 @@ function Quakes() {
       type: "scatter",
       data: quakes.map((e) => [new Date(e.started_at).getTime(), e.severity_value, e.state ?? e.title.replace(/^M ?[\d.]+ - /, ""), e.id]),
       symbolSize: (v: [number, number]) => 4 + Math.pow(1.8, v[1] - 2.5) * 2.2,
-      itemStyle: { color: `${color}b3`, borderColor: dark ? "#151b2b" : "#ffffff", borderWidth: 1.5 },
+      itemStyle: { color: `${color}b3`, borderColor: dark ? "#1e1b19" : "#ffffff", borderWidth: 1.5 },
       emphasis: { scale: 1.3, itemStyle: { color } },
     }],
   }), [dark, quakes, color, t])
   return (
-    <ChartCard index={3} title="Earthquakes by magnitude" subtitle={`${quakes.length} USGS earthquakes in and within 100 km of India over the past year. Larger circle, stronger quake.`}
+    <ChartCard title="Earthquakes by magnitude" subtitle={`${quakes.length} USGS earthquakes in and within 100 km of India over the past year. Larger circle, stronger quake.`}
       chart={isLoading ? <Skeleton className="h-80 w-full" /> : <EChart className="h-80" option={option} label={`Scatter of ${quakes.length} earthquakes over time by magnitude`} />}
       table={{ columns: ["When", "Magnitude", "Where"], rows: quakes.map((e) => [fmtDateTime(e.started_at), e.severity_value!.toFixed(1), e.state ?? e.title]) }} />
   )
@@ -222,7 +222,7 @@ function CityTrends({ pollutant }: { pollutant: Pollutant }) {
   })
 
   return (
-    <ChartCard index={4} className="lg:col-span-2" title={`${POLLUTANTS[pollutant].label} by city`}
+    <ChartCard title={`${POLLUTANTS[pollutant].label} by city`}
       subtitle={`Daily mean concentration (IST days). Dashed line: CPCB national standard (${POLLUTANTS[pollutant].averaging} limit). Up to 5 cities.`}
       chart={isLoading ? <Skeleton className="h-80 w-full" /> : (
         <>
@@ -237,9 +237,9 @@ function CityTrends({ pollutant }: { pollutant: Pollutant }) {
               const i = chosen.indexOf(c)
               return (
                 <button key={c} type="button" aria-pressed={i >= 0} onClick={() => toggle(c)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent"
+                  className="flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors duration-150 hover:bg-accent"
                   style={i >= 0 ? { borderColor: SLOTS[i][dark ? "dark" : "light"] } : undefined}>
-                  <span className="size-2 rounded-full" style={{ background: i >= 0 ? SLOTS[i][dark ? "dark" : "light"] : "var(--muted-foreground)", opacity: i >= 0 ? 1 : 0.35 }} />
+                  <span aria-hidden className="size-2 rounded-full" style={{ background: i >= 0 ? SLOTS[i][dark ? "dark" : "light"] : "var(--muted-foreground)", opacity: i >= 0 ? 1 : 0.35 }} />
                   {c}
                 </button>
               )
@@ -282,7 +282,7 @@ function StateComparison({ pollutant }: { pollutant: Pollutant }) {
     }],
   }), [dark, rows, color, t, unit, pollutant])
   return (
-    <ChartCard index={5} title="State comparison" subtitle={`Mean ${POLLUTANTS[pollutant].short} over the last 7 days, ${unit}. Solid bars exceed the national standard.`}
+    <ChartCard title="State comparison" subtitle={`Mean ${POLLUTANTS[pollutant].short} over the last 7 days, ${unit}. Solid bars exceed the national standard.`}
       chart={isLoading ? <Skeleton className="h-96 w-full" /> : <EChart className="w-full" style={{ height: Math.max(240, rows.length * 24 + 16) }} option={option} label={`States ranked by mean ${POLLUTANTS[pollutant].short}; highest ${rows[0]?.state ?? "none"}`} />}
       table={{ columns: ["State", `Mean (${unit})`, "Readings"], rows: rows.map((r) => [r.state, r.mean.toFixed(1), r.readings]) }} />
   )
@@ -305,12 +305,12 @@ function AqiCheck({ cities }: { cities: string[] }) {
     return per.length ? Math.max(...per) : 0
   }, [check])
   return (
-    <Panel index={6} title={<span className="flex items-center gap-2"><Calculator className="size-4 text-primary" /> Can we compute an AQI?</span>}
+    <Panel title="Can an AQI be computed?"
       subtitle={`CPCB computes the AQI per station from 24-hour averages, each needing ≥${MIN_HOURLY_READINGS} hourly values, for at least 3 pollutants including PM2.5 or PM10. This checks ${fmtDay(day)}${useToday ? " (today so far, an incomplete day)" : ""} station by station.`}>
       <label className="mb-3 block text-xs text-muted-foreground">
         City
         <select value={chosen ?? ""} onChange={(e) => setCity(e.target.value)}
-          className="mt-1 block w-full cursor-pointer rounded-lg border bg-background px-3 py-2 text-sm text-foreground">
+          className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground">
           {cities.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </label>
@@ -319,13 +319,13 @@ function AqiCheck({ cities }: { cities: string[] }) {
       ) : (
         <>
           {check.city !== null && check.cityBand ? (
-            <div className="rounded-xl p-4" style={{ background: check.cityBand.color, color: check.cityBand.text }}>
+            <div className="rounded-lg p-4" style={{ background: check.cityBand.color, color: check.cityBand.text }}>
               <p className="text-xs opacity-80">CPCB AQI, {fmtDay(day)} · mean of {check.qualifying} qualifying station{check.qualifying > 1 ? "s" : ""}</p>
               <p className="font-heading text-4xl font-semibold">{check.city}</p>
               <p className="text-sm">{check.cityBand.name}</p>
             </div>
           ) : (
-            <div className="flex gap-3 rounded-xl border border-dashed p-4 text-sm">
+            <div className="flex gap-3 rounded-lg border border-dashed p-4 text-sm">
               <Info className="mt-0.5 size-4 shrink-0 text-primary" />
               <p className="leading-relaxed text-muted-foreground">
                 <span className="font-medium text-foreground">No AQI for {chosen} on {fmtDay(day)}.</span>{" "}
@@ -341,7 +341,7 @@ function AqiCheck({ cities }: { cities: string[] }) {
                 {check.stations.map((s) => {
                   const n = Math.max(0, ...s.averages.map((a) => a.readings))
                   return (
-                    <tr key={s.location_id} className="border-t border-border/60">
+                    <tr key={s.location_id} className="border-t">
                       <td className="max-w-[12rem] truncate py-1" title={s.name ?? s.location_id}>{s.name ?? s.location_id}</td>
                       <td className={`tabular text-right ${n >= MIN_HOURLY_READINGS ? "text-[var(--ok)]" : "text-muted-foreground"}`}>{n}/{MIN_HOURLY_READINGS}</td>
                       <td className="tabular text-right">{s.result.aqi ?? "—"}</td>
@@ -351,7 +351,7 @@ function AqiCheck({ cities }: { cities: string[] }) {
               </tbody>
             </table>
           </div>
-          <div className="mt-3 flex overflow-hidden rounded-md text-[10px]">
+          <div className="mt-3 flex overflow-hidden rounded-sm text-[10px]">
             {BANDS.map((b) => <span key={b.name} className="flex-1 truncate px-1 py-0.5 text-center" style={{ background: b.color, color: b.text }}>{b.name}</span>)}
           </div>
         </>
@@ -369,39 +369,42 @@ function AirSection() {
     return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
   }, [data])
   return (
-    <section id="air" className="scroll-mt-20 space-y-4">
-      <div className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold">Air pollution</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            OpenAQ concentrations from CPCB and state monitoring stations. These are pollutant concentrations with units,
-            not an AQI, unless the check below finds enough data for one.
-          </p>
-        </div>
+    <section aria-labelledby="air-h" id="air" className="scroll-mt-20">
+      <SectionHead id="air-h" title="Air pollution">
         <PollutantPicker value={pollutant} onChange={setPollutant} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
+      </SectionHead>
+      <p className="-mt-2 mb-5 max-w-prose text-sm text-muted-foreground">
+        OpenAQ concentrations from CPCB and state monitoring stations. These are pollutant concentrations with units,
+        not an AQI, unless the check finds enough data for one.
+      </p>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <CityTrends pollutant={pollutant} />
         <AqiCheck cities={cities} />
-        <div className="lg:col-span-3"><StateComparison pollutant={pollutant} /></div>
       </div>
+      <div className="mt-4"><StateComparison pollutant={pollutant} /></div>
     </section>
   )
 }
 
 export default function AnalyticsPage() {
   return (
-    <Page kicker="Analytics" title="Trends and comparisons"
-      description="How often hazards strike, where fires burn and how pollution compares across cities and states. Every chart has a table view.">
-      <div className="space-y-4">
-        <div className="grid gap-4 lg:grid-cols-3">
+    <Page title="Trends and comparisons"
+      description="How often hazards strike, where fires burn, and how pollution compares across cities and states. Every chart has a table view.">
+      <section aria-labelledby="fires-h">
+        <SectionHead id="fires-h" title="Fires" />
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <FireTrend />
           <FiresByState />
-          <EventFrequency />
-          <div className="lg:col-span-3"><Quakes /></div>
         </div>
-        <AirSection />
-      </div>
+      </section>
+      <section aria-labelledby="events-h">
+        <SectionHead id="events-h" title="Earthquakes, floods and cyclones" />
+        <div className="space-y-4">
+          <EventFrequency />
+          <Quakes />
+        </div>
+      </section>
+      <AirSection />
     </Page>
   )
 }

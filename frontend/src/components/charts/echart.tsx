@@ -20,12 +20,12 @@ export { echarts }
 /** Colours shared by every chart, per theme. */
 export function chartTheme(dark: boolean) {
   return {
-    text: dark ? "#c8d1e3" : "#3a4660",
-    muted: dark ? "#8a95ad" : "#6b7690",
-    grid: dark ? "rgba(255,255,255,0.07)" : "rgba(20,30,60,0.08)",
-    tooltipBg: dark ? "rgba(22,28,45,0.96)" : "rgba(255,255,255,0.97)",
-    tooltipBorder: dark ? "rgba(255,255,255,0.1)" : "rgba(20,30,60,0.12)",
-    empty: dark ? "#232b40" : "#e8ecf4",
+    text: dark ? "#f2f0ee" : "#1c1917",
+    muted: dark ? "#a8a29e" : "#57534e",
+    grid: dark ? "#2b2724" : "#efedeb",
+    tooltipBg: dark ? "#1e1b19" : "#ffffff",
+    tooltipBorder: dark ? "#34302c" : "#e7e5e4",
+    empty: dark ? "#26221f" : "#f5f5f4",
   }
 }
 
@@ -40,7 +40,7 @@ export function baseOption(dark: boolean): EChartsCoreOption {
       backgroundColor: t.tooltipBg,
       borderColor: t.tooltipBorder,
       textStyle: { color: t.text, fontSize: 12 },
-      extraCssText: "border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.25);backdrop-filter:blur(8px);",
+      extraCssText: "border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,0.12);",
     },
   }
 }

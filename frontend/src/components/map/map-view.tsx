@@ -96,7 +96,7 @@ export function MapView({
     })
     mapRef.current = map
     // Data attribution stays visible; on the hero it sits top-right, clear of the cards.
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), interactive ? "bottom-right" : "top-right")
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right")
     if (interactive) {
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right")
       map.addControl(new maplibregl.FullscreenControl(), "bottom-right")

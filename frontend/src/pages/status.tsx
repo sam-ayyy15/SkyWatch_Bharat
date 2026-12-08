@@ -1,12 +1,11 @@
 import { useMemo } from "react"
-import { motion, useReducedMotion } from "motion/react"
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, XCircle } from "lucide-react"
 import { useRecentRuns, useSourceStatus, type PipelineRun, type SourceStatus } from "@/lib/api"
 import { CHART_COLORS } from "@/lib/hazards"
 import { fmtAgo, fmtDateTime, fmtNumber } from "@/lib/format"
 import { useTheme } from "@/lib/theme"
 import { EChart, axisStyle, baseOption, chartTheme } from "@/components/charts/echart"
-import { ErrorNote, Page, Panel } from "@/components/page"
+import { ErrorNote, Page, Panel, SectionHead } from "@/components/page"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
@@ -39,48 +38,39 @@ function health(s: SourceStatus | undefined, key: string): { label: string; tone
   return { label: "Healthy", tone: "ok", icon: CheckCircle2 }
 }
 
-const TONE = {
-  ok: "text-[var(--ok)] bg-[color-mix(in_oklch,var(--ok)_14%,transparent)]",
-  warn: "text-[var(--warn)] bg-[color-mix(in_oklch,var(--warn)_14%,transparent)]",
-  bad: "text-destructive bg-destructive/12",
-}
+const TONE_TEXT = { ok: "text-[var(--ok)]", warn: "text-[var(--warn)]", bad: "text-destructive" }
 
-function SourceCard({ item, status, index, isSource }: { item: { key: string; name: string; what: string }; status?: SourceStatus; index: number; isSource: boolean }) {
-  const reduce = useReducedMotion()
+type Item = { key: string; name: string; what: string }
+
+function StatusRow({ item, status, isSource }: { item: Item; status?: SourceStatus; isSource: boolean }) {
   const h = health(status, item.key)
   const Icon = h.icon
+  const writtenLabel = item.key === "archive" ? "archived" : item.key === "dedupe" ? "links" : "rows"
   return (
-    <motion.article
-      initial={reduce ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.05, duration: 0.4 }}
-      className="relative flex flex-col overflow-hidden rounded-2xl border bg-card/80 p-4 backdrop-blur-sm"
-    >
-      <div className={cn("absolute inset-x-0 top-0 h-0.5", h.tone === "ok" ? "bg-[var(--ok)]" : h.tone === "warn" ? "bg-[var(--warn)]" : "bg-destructive")} />
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-semibold">{item.name}</h3>
-          <p className="text-xs text-muted-foreground">{item.what}</p>
-        </div>
-        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium", TONE[h.tone])}>
-          <Icon className="size-3" /> {h.label}
+    <tr className="border-t align-top">
+      <th scope="row" className="py-3 pr-4 text-left font-normal">
+        <span className="font-medium">{item.name}</span>
+        <span className="block text-[13px] text-muted-foreground">{item.what}</span>
+      </th>
+      <td className="py-3 pr-4">
+        <span className={cn("flex items-center gap-1.5 whitespace-nowrap font-medium", TONE_TEXT[h.tone])}>
+          <Icon className="size-4 shrink-0" /> {h.label}
         </span>
-      </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-        <div><dt className="text-muted-foreground">Last success</dt><dd className="font-medium" title={fmtDateTime(status?.last_success_at)}>{fmtAgo(status?.last_success_at)}</dd></div>
-        <div><dt className="text-muted-foreground">Last run</dt><dd className="font-medium" title={fmtDateTime(status?.last_run_at)}>{fmtAgo(status?.last_run_at)}</dd></div>
-        {isSource && <div><dt className="text-muted-foreground">Newest record</dt><dd className="font-medium" title={fmtDateTime(status?.newest_data_at)}>{fmtAgo(status?.newest_data_at)}</dd></div>}
-        <div><dt className="text-muted-foreground">{item.key === "archive" ? "Rows archived" : item.key === "dedupe" ? "Links made" : "Rows written"}</dt><dd className="tabular font-medium">{status?.last_success_written != null ? fmtNumber(status.last_success_written) : "—"}</dd></div>
-      </dl>
-      {status?.last_status === "failed" && status.last_error && (
-        <p className="mt-3 line-clamp-3 rounded-lg bg-destructive/10 p-2 font-mono text-[11px] leading-snug text-destructive">{status.last_error}</p>
-      )}
-      {status?.last_run_url && (
-        <a href={status.last_run_url} target="_blank" rel="noreferrer noopener" className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-medium text-primary hover:underline">
-          Run log <ExternalLink className="size-3" />
-        </a>
-      )}
-    </motion.article>
+        {status?.last_status === "failed" && status.last_error && (
+          <span className="mt-1 block max-w-md text-[13px] leading-snug text-destructive">{status.last_error}</span>
+        )}
+      </td>
+      <td className="whitespace-nowrap py-3 pr-4" title={fmtDateTime(status?.last_success_at)}>{fmtAgo(status?.last_success_at)}</td>
+      <td className="whitespace-nowrap py-3 pr-4 text-muted-foreground" title={isSource ? fmtDateTime(status?.newest_data_at) : undefined}>{isSource ? fmtAgo(status?.newest_data_at) : "Not applicable"}</td>
+      <td className="tabular whitespace-nowrap py-3 pr-4 text-right">{status?.last_success_written != null ? `${fmtNumber(status.last_success_written)} ${writtenLabel}` : "None yet"}</td>
+      <td className="py-3 text-right">
+        {status?.last_run_url && (
+          <a href={status.last_run_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-primary hover:underline">
+            Run log <ExternalLink className="size-3.5" />
+          </a>
+        )}
+      </td>
+    </tr>
   )
 }
 
@@ -127,72 +117,88 @@ export default function StatusPage() {
   const healthy = SOURCES.filter((s) => health(by.get(s.key), s.key).tone === "ok").length
   const lastIngest = groups.find((g) => g.job === "ingest")
 
+  const allOk = healthy === SOURCES.length
+  const HeadIcon = allOk ? CheckCircle2 : AlertTriangle
+
   return (
-    <Page kicker="Pipeline" title="Pipeline status"
+    <Page title="Pipeline status"
       description={<>A scheduled job fetches every source three times a day (05:47, 13:47 and 21:47 IST), validates, normalises and de-duplicates the records, then stores them. Nothing here is real-time; each figure shows when it was last updated.</>}
       actions={status.data && (
-        <div className="glass flex items-center gap-3 rounded-2xl px-4 py-3">
-          <span className="relative flex size-3">
-            <span className={cn("absolute inline-flex size-full animate-ping-soft rounded-full", healthy === SOURCES.length ? "bg-[var(--ok)]" : "bg-[var(--warn)]")} />
-            <span className={cn("relative inline-flex size-3 rounded-full", healthy === SOURCES.length ? "bg-[var(--ok)]" : "bg-[var(--warn)]")} />
-          </span>
+        <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+          <HeadIcon className={cn("size-6", allOk ? "text-[var(--ok)]" : "text-[var(--warn)]")} />
           <div>
-            <p className="text-sm font-semibold">{healthy}/{SOURCES.length} sources healthy</p>
-            <p className="text-xs text-muted-foreground">Last ingestion {fmtAgo(lastIngest?.finished)}</p>
+            <p className="font-heading text-lg font-semibold leading-tight">{healthy} of {SOURCES.length} sources healthy</p>
+            <p className="text-[13px] text-muted-foreground">Last ingestion {fmtAgo(lastIngest?.finished)}</p>
           </div>
         </div>
       )}>
       {status.error ? <ErrorNote error={status.error} retry={() => status.refetch()} /> : (
-        <div className="space-y-6">
-          <section aria-labelledby="sources-h">
-            <h2 id="sources-h" className="mb-3 text-sm font-medium uppercase tracking-wider text-muted-foreground">Sources</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {status.isLoading ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)
-                : SOURCES.map((s, i) => <SourceCard key={s.key} item={s} status={by.get(s.key)} index={i} isSource />)}
-            </div>
-          </section>
-          <section aria-labelledby="stages-h">
-            <h2 id="stages-h" className="mb-3 text-sm font-medium uppercase tracking-wider text-muted-foreground">Stages</h2>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {STAGES.map((s, i) => <SourceCard key={s.key} item={s} status={by.get(s.key)} index={i + 5} isSource={false} />)}
-            </div>
-          </section>
-
-          <div className="grid gap-4 lg:grid-cols-5">
-            <Panel index={1} className="lg:col-span-2" title="Rows written per ingestion run" subtitle="Last 21 runs; amber bars had a failing source">
-              {runs.isLoading ? <Skeleton className="h-56 w-full" /> : <WrittenChart groups={groups} />}
-            </Panel>
-            <Panel index={2} className="lg:col-span-3" title="Recent runs" subtitle="One row per run; each chip is a source or stage">
-              <div className="max-h-72 overflow-auto">
-                <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
-                    <tr><th scope="col" className="py-2 text-left font-medium">Finished</th><th scope="col" className="text-left font-medium">Job</th><th scope="col" className="text-left font-medium">Results</th><th scope="col" className="sr-only">Log</th></tr>
+        <>
+          <section aria-labelledby="health-h">
+            <SectionHead id="health-h" title="Sources and stages" />
+            {status.isLoading ? <Skeleton className="h-80 w-full" /> : (
+              <div className="relative overflow-x-auto">
+                <table className="w-full min-w-[760px] text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-muted-foreground">
+                      <th scope="col" className="pb-2 font-medium">Source</th>
+                      <th scope="col" className="pb-2 font-medium">Health</th>
+                      <th scope="col" className="pb-2 font-medium">Last success</th>
+                      <th scope="col" className="pb-2 font-medium">Newest record</th>
+                      <th scope="col" className="pb-2 text-right font-medium">Last written</th>
+                      <th scope="col" className="pb-2"><span className="sr-only">Log</span></th>
+                    </tr>
                   </thead>
                   <tbody>
-                    {groups.slice(0, 40).map((g) => (
-                      <tr key={g.run_id} className="border-t border-border/60 align-top">
-                        <td className="whitespace-nowrap py-2 pr-3 text-xs"><span title={fmtDateTime(g.finished)}>{fmtAgo(g.finished)}</span><span className="block text-[11px] text-muted-foreground">{g.trigger}</span></td>
-                        <td className="py-2 pr-3 text-xs capitalize">{g.job}</td>
-                        <td className="py-2">
-                          <div className="flex flex-wrap gap-1">
-                            {g.rows.sort((a, b) => a.source.localeCompare(b.source)).map((r) => (
-                              <span key={r.id} title={r.error ?? `${r.written} written, ${r.fetched} fetched`}
-                                className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px]", r.status === "ok" ? "bg-muted" : "bg-destructive/15 text-destructive")}>
-                                {r.status === "ok" ? <CheckCircle2 className="size-3 text-[var(--ok)]" /> : <XCircle className="size-3" />}
-                                {r.source}<span className="tabular text-muted-foreground">{r.written > 0 ? `+${fmtNumber(r.written)}` : ""}</span>
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="py-2 pl-2">{g.url && <a href={g.url} target="_blank" rel="noreferrer noopener" aria-label="Run log" className="text-muted-foreground hover:text-primary"><ExternalLink className="size-3.5" /></a>}</td>
-                      </tr>
-                    ))}
+                    {SOURCES.map((s) => <StatusRow key={s.key} item={s} status={by.get(s.key)} isSource />)}
+                  </tbody>
+                  <tbody>
+                    <tr><th scope="rowgroup" colSpan={6} className="pb-1 pt-6 text-left text-xs font-medium text-muted-foreground">Pipeline stages</th></tr>
+                    {STAGES.map((s) => <StatusRow key={s.key} item={s} status={by.get(s.key)} isSource={false} />)}
                   </tbody>
                 </table>
               </div>
-            </Panel>
-          </div>
-        </div>
+            )}
+          </section>
+
+          <section aria-labelledby="runs-h">
+            <SectionHead id="runs-h" title="Runs" />
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <Panel title="Rows written per ingestion run" subtitle="Last 21 runs. Amber bars had a failing source.">
+                {runs.isLoading ? <Skeleton className="h-56 w-full" /> : <WrittenChart groups={groups} />}
+              </Panel>
+              <Panel title="Recent runs" subtitle="One row per run, with each source or stage and the rows it wrote.">
+                <div className="relative max-h-72 overflow-auto">
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
+                      <tr><th scope="col" className="py-2 text-left font-medium">Finished</th><th scope="col" className="text-left font-medium">Job</th><th scope="col" className="text-left font-medium">Results</th><th scope="col"><span className="sr-only">Log</span></th></tr>
+                    </thead>
+                    <tbody>
+                      {groups.slice(0, 40).map((g) => (
+                        <tr key={g.run_id} className="border-t align-top">
+                          <td className="whitespace-nowrap py-2 pr-3 text-[13px]"><span title={fmtDateTime(g.finished)}>{fmtAgo(g.finished)}</span><span className="block text-xs text-muted-foreground">{g.trigger}</span></td>
+                          <td className="py-2 pr-3 text-[13px] capitalize">{g.job}</td>
+                          <td className="py-2">
+                            <div className="flex flex-wrap gap-1">
+                              {[...g.rows].sort((a, b) => a.source.localeCompare(b.source)).map((r) => (
+                                <span key={r.id} title={r.error ?? `${r.written} written, ${r.fetched} fetched`}
+                                  className={cn("inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs", r.status === "ok" ? "bg-muted" : "bg-destructive/10 text-destructive")}>
+                                  {r.status === "ok" ? <CheckCircle2 className="size-3 text-[var(--ok)]" aria-label="ok" /> : <XCircle className="size-3" aria-label="failed" />}
+                                  {r.source}<span className="tabular text-muted-foreground">{r.written > 0 ? `+${fmtNumber(r.written)}` : ""}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-2 pl-2">{g.url && <a href={g.url} target="_blank" rel="noreferrer noopener" aria-label="Run log" className="text-muted-foreground hover:text-primary"><ExternalLink className="size-3.5" /></a>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            </div>
+          </section>
+        </>
       )}
     </Page>
   )

@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en-IN" class="dark">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#151b2b" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151311" media="(prefers-color-scheme: dark)" />
     <title>SkyWatch Bharat · India hazard and air-quality monitor</title>
     <meta name="description" content="Fire hotspots, earthquakes, floods, cyclones and air pollution across India on one interactive map, from NASA, USGS, GDACS and OpenAQ data updated three times a day." />
     <meta property="og:title" content="SkyWatch Bharat" />
@@ -13,7 +14,10 @@
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <script>
       // Apply the saved theme before first paint (no flash).
-      try { var t = localStorage.getItem("skywatch-theme"); if (t === "light") document.documentElement.classList.remove("dark") } catch (e) {}
+      try {
+        var t = localStorage.getItem("skywatch-theme")
+        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.documentElement.classList.add("dark")
+      } catch (e) {}
     </script>
   </head>
   <body>

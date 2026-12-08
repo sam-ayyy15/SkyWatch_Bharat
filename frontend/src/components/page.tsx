@@ -1,80 +1,72 @@
 import type { ReactNode } from "react"
-import { motion, useReducedMotion } from "motion/react"
 import { cn } from "@/lib/utils"
 
-/** Standard page frame: aurora wash, survey grid, animated heading. */
-export function Page({ title, kicker, description, actions, children, className }: {
+/** Standard page frame: a ruled header with the title and what the page answers. */
+export function Page({ title, description, actions, children, className }: {
   title: string
-  kicker?: string
   description?: ReactNode
   actions?: ReactNode
   children: ReactNode
   className?: string
 }) {
-  const reduce = useReducedMotion()
   return (
-    <div className="relative">
-      <div aria-hidden className="bg-aurora pointer-events-none absolute inset-x-0 top-0 h-[420px]" />
-      <div aria-hidden className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[420px]" />
-      <div className={cn("relative mx-auto max-w-[1500px] px-4 pb-16 pt-8 sm:px-6 sm:pt-10", className)}>
-        <motion.div
-          initial={reduce ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
-          className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-        >
-          <div className="max-w-3xl">
-            {kicker && <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-primary">{kicker}</p>}
-            <h1 className="text-3xl font-semibold sm:text-4xl">{title}</h1>
-            {description && <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{description}</p>}
+    <div>
+      <header className="border-b">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 pb-8 pt-10 sm:px-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="text-3xl font-semibold leading-tight sm:text-[2.5rem]">{title}</h1>
+            {description && <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-muted-foreground">{description}</p>}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </motion.div>
-        {children}
-      </div>
+          {actions && <div className="shrink-0">{actions}</div>}
+        </div>
+      </header>
+      <div className={cn("mx-auto max-w-[1440px] px-4 py-10 sm:px-6 [&>section:first-child>.section-head]:mt-0 [&>section:first-child>.section-head]:border-t-0 [&>section:first-child>.section-head]:pt-0", className)}>{children}</div>
     </div>
   )
 }
 
-/** A card that fades up into place, staggered by `index`. */
-export function Panel({ children, className, index = 0, title, subtitle, action }: {
+/** A bordered block with an optional heading row. */
+export function Panel({ children, className, title, subtitle, action, id }: {
   children: ReactNode
   className?: string
-  index?: number
   title?: ReactNode
   subtitle?: ReactNode
   action?: ReactNode
+  id?: string
 }) {
-  const reduce = useReducedMotion()
   return (
-    <motion.section
-      initial={reduce ? false : { opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.45, delay: Math.min(index * 0.05, 0.3), ease: "easeOut" }}
-      className={cn("rounded-2xl border bg-card/80 p-5 shadow-sm backdrop-blur-sm", className)}
-    >
+    <section id={id} className={cn("rounded-lg border bg-card p-5", className)}>
       {(title || action) && (
-        <header className="mb-4 flex items-start justify-between gap-3">
-          <div>
+        <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
             {title && <h2 className="text-base font-semibold">{title}</h2>}
-            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+            {subtitle && <p className="mt-1 max-w-prose text-[13px] leading-snug text-muted-foreground">{subtitle}</p>}
           </div>
           {action}
         </header>
       )}
       {children}
-    </motion.section>
+    </section>
+  )
+}
+
+/** A section heading with a rule, for grouping panels on long pages. */
+export function SectionHead({ id, title, children }: { id?: string; title: string; children?: ReactNode }) {
+  return (
+    <div className="section-head mb-5 mt-14 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:items-end sm:justify-between">
+      <h2 id={id} className="text-2xl font-semibold">{title}</h2>
+      {children}
+    </div>
   )
 }
 
 export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
   return (
-    <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+    <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm">
       <p className="font-medium">Could not load this data.</p>
       <p className="mt-1 text-muted-foreground">{error instanceof Error ? error.message : String(error)}</p>
       {retry && (
-        <button type="button" onClick={retry} className="mt-3 cursor-pointer rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+        <button type="button" onClick={retry} className="mt-3 rounded-md border bg-background px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 hover:bg-accent">
           Try again
         </button>
       )}
