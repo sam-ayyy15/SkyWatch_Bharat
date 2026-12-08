@@ -119,7 +119,7 @@ function EventFrequency() {
     grid: { left: 36, right: 12, top: 36, bottom: 56 },
     legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: t.text, fontSize: 12 } },
     tooltip: { ...baseOption(dark).tooltip as object, trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: dark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.04)" } } },
-    dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: "transparent", fillerColor: dark ? "rgba(232,145,90,0.16)" : "rgba(180,83,9,0.10)", textStyle: { color: t.muted } }],
+    dataZoom: [{ type: "inside" }, { type: "slider", height: 18, bottom: 8, borderColor: "transparent", fillerColor: dark ? "rgba(163,197,98,0.16)" : "rgba(63,98,18,0.10)", textStyle: { color: t.muted } }],
     xAxis: { type: "category", data: weeks.map((w) => `w/c ${fmtDay(w)}`), ...axisStyle(dark), splitLine: { show: false } },
     yAxis: { type: "value", minInterval: 1, ...axisStyle(dark) },
     series: series.map(({ h, values }) => ({
