@@ -1,100 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router"
-import { Pause, Play } from "lucide-react"
-import { useAqiLatest, useEvents, useFirePoints, useSourceStatus } from "@/lib/api"
+import { useSourceStatus } from "@/lib/api"
 import { SECTIONS, issueNumber } from "@/lib/sections"
-import { fmtNumber } from "@/lib/format"
+import { fmtIn, nextEdition } from "@/lib/edition"
 import { cn } from "@/lib/utils"
 
 const IST = "Asia/Kolkata"
-const DAY = 86400
 const clock = new Intl.DateTimeFormat("en-IN", { timeZone: IST, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })
-const istParts = new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hour12: false })
-// The ingestion job's schedule (.github/workflows/ingest.yml), in IST minutes after midnight.
-const EDITIONS = [5 * 60 + 47, 13 * 60 + 47, 21 * 60 + 47]
-
-/** The next scheduled ingestion, as "13:47" and minutes until it. */
-function nextEdition(now: number) {
-  const [h, m] = istParts.format(now).split(":").map(Number)
-  const mins = h * 60 + m
-  const next = EDITIONS.find((e) => e > mins) ?? EDITIONS[0] + 24 * 60
-  const at = next % (24 * 60)
-  return { at: `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`, in: next - mins }
-}
-const fmtIn = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`)
-
-/** Headlines and figures for the ticker, all from the data. */
-function useTickerItems() {
-  const fires = useFirePoints(7)
-  const events = useEvents()
-  const aqi = useAqiLatest()
-  const [now] = useState(() => Date.now() / 1000)
-  return useMemo(() => {
-    const out: string[] = []
-    if (fires.data) {
-      const day = fires.data.filter((f) => f[3] > now - DAY)
-      const by = new Map<string, number>()
-      for (const f of day) if (f[4]) by.set(f[4], (by.get(f[4]) ?? 0) + 1)
-      const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0]
-      out.push(`${fmtNumber(fires.data.length)} fire hotspots in 7 days`)
-      if (top) out.push(`${fmtNumber(day.length)} in the last 24 hours, the most in ${top[0]}`)
-    }
-    if (events.data) {
-      const quakes = events.data.filter((e) => e.category === "earthquake" && now - new Date(e.started_at).getTime() / 1000 < 30 * DAY)
-      const strongest = [...quakes].sort((a, b) => (b.severity_value ?? 0) - (a.severity_value ?? 0))[0]
-      if (strongest) out.push(`Strongest quake in 30 days: ${strongest.title}`)
-      const open = events.data.filter((e) => e.status === "open" && ["flood", "cyclone", "storm", "drought"].includes(e.category)).length
-      out.push(`${open} open flood, cyclone or drought alert${open === 1 ? "" : "s"}`)
-      for (const e of events.data.slice(0, 3)) if (e !== strongest) out.push(e.title)
-    }
-    if (aqi.data) {
-      const by = new Map<string, { sum: number; n: number }>()
-      for (const r of aqi.data) {
-        if (r.parameter !== "pm25" || !r.city) continue
-        const c = by.get(r.city) ?? { sum: 0, n: 0 }
-        c.sum += r.value; c.n += 1
-        by.set(r.city, c)
-      }
-      const worst = [...by.entries()].map(([city, c]) => [city, c.sum / c.n] as const).sort((a, b) => b[1] - a[1])[0]
-      if (worst) out.push(`Highest PM2.5: ${worst[0]}, ${worst[1].toFixed(0)} µg/m³`)
-    }
-    return out
-  }, [fires.data, events.data, aqi.data, now])
-}
-
-/** A running line of the day's figures. Pauses on hover, focus or the button; static under reduced motion. */
-function Ticker() {
-  const items = useTickerItems()
-  const [paused, setPaused] = useState(false)
-  if (!items.length) return <div className="h-10 border-b border-background/20" />
-  const run = (hidden?: boolean) => (
-    <span aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
-      {items.map((t, i) => (
-        <span key={i} className="flex items-center whitespace-nowrap">
-          <span className="px-5">{t}</span>
-          <span aria-hidden className="text-[var(--ink-accent)]">◆</span>
-        </span>
-      ))}
-    </span>
-  )
-  return (
-    <div className="flex h-10 items-stretch border-b border-background/20">
-      <span className="kicker flex shrink-0 items-center bg-[var(--ink-accent)] px-3 text-[12px] text-foreground">Latest</span>
-      <div className={cn("ticker group relative min-w-0 flex-1 overflow-hidden", paused && "is-paused")}>
-        <div className="ticker-track kicker flex h-full w-max items-center text-[13px]" style={{ ["--ticker-time" as string]: `${Math.max(30, items.length * 7)}s` }}>
-          {run()}
-          {run(true)}
-        </div>
-      </div>
-      <button type="button" onClick={() => setPaused((p) => !p)} aria-pressed={paused}
-        aria-label={paused ? "Play the ticker" : "Pause the ticker"}
-        className="ticker-toggle grid w-10 shrink-0 place-items-center border-l border-background/20 transition-colors duration-150 hover:bg-background/10">
-        {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-      </button>
-    </div>
-  )
-}
-
 const WORD = "SkyWatch Bharat"
 
 /** The paper's name across the foot of the page; its letters rise when it scrolls into view. */
@@ -153,7 +65,6 @@ export function SiteFooter() {
 
   return (
     <footer className="site-footer mt-12 bg-foreground text-background">
-      <Ticker />
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6">
         <div className="grid gap-10 py-10 md:grid-cols-2 lg:grid-cols-[minmax(0,4fr)_minmax(0,3fr)_minmax(0,5fr)] lg:gap-0">
           <section aria-labelledby="ft-ed" className="footer-col lg:pr-8">

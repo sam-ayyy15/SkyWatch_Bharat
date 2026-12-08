@@ -194,12 +194,12 @@ number (the day of the year), numbered sections, ruled columns, drop caps and
 pull-quotes, in cream newsprint with a clay accent and a dark "night edition". Type is
 Playfair Display for headlines, Oswald for labels and Source Serif 4 for text (all SIL
 Open Font License, self-hosted through Fontsource). Hazard colours are kept for data only.
-The footer is the back page: a ticker of the day's figures (it pauses on hover, focus or
-its button), the edition with a countdown to the next scheduled update, contents, and the
-nameplate. Pages turn sideways by page number when you move between them.
-
-The dashboard is built for laptop and desktop screens (1024 px and wider). Phones and
-tablets get the same layout scaled to fit, not a separate mobile design.
+A ticker of the day's figures runs across the top, as on news sites (it pauses on hover,
+focus or its button). Below it, the masthead follows print: a folio line with the date,
+issue number and a countdown to the next scheduled update, the nameplate between two
+"ears" that tease a figure from inside, and a ruled tagline. The footer is the back page:
+the edition, contents and the nameplate in reverse print. Pages turn sideways by page
+number when you move between them. The layout works from phones to wide screens.
 
 Pollutant values are concentrations with units. A CPCB AQI is shown only when a
 station has 24-hour averages from at least 16 hourly values for three or more
