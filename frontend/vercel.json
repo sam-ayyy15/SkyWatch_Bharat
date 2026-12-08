@@ -7,7 +7,7 @@
       "destination": "/api/share?kind=:kind&id=:id"
     },
     {
-      "source": "/((?!api/|share/|data/|assets/|favicon).*)",
+      "source": "/((?!api/|share/|data/|assets/|favicon|og-default).*)",
       "destination": "/index.html"
     }
   ],

@@ -77,9 +77,23 @@ export async function GET(request: Request) {
   } catch (err) {
     console.error("og:", err instanceof Error ? err.message : err)
   }
-  const svg = await satori((card ?? fallbackCard()) as ReactElement, { width: 1200, height: 630, fonts: loadFonts() })
-  const png = new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng()
-  return new Response(new Uint8Array(png), {
-    headers: { "content-type": "image/png", "cache-control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" },
-  })
+  // Each step is named so a failure in production says where it happened; the
+  // picture then falls back to the static default card.
+  let stage = "fonts"
+  try {
+    const f = loadFonts()
+    stage = "layout"
+    const svg = await satori((card ?? fallbackCard()) as ReactElement, { width: 1200, height: 630, fonts: f })
+    stage = "png"
+    const png = new Resvg(svg, { fitTo: { mode: "width", value: 1200 } }).render().asPng()
+    return new Response(new Uint8Array(png), {
+      headers: { "content-type": "image/png", "cache-control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" },
+    })
+  } catch (err) {
+    console.error(`og: ${stage} failed:`, err instanceof Error ? err.message : err)
+    return new Response(null, {
+      status: 302,
+      headers: { location: "/og-default.png", "x-og-stage": stage, "cache-control": "no-store" },
+    })
+  }
 }
