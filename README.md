@@ -17,8 +17,8 @@ not in real time.
 | 6 | Historical backfill | Done: `backfill.py`; FIRMS gap catch-up in `pipeline.py` |
 | 7 | Archiving and retention | Done: `archive.py` (SQLite in a private Supabase Storage bucket) |
 | 8 | Failure monitoring and alerts | Done: `monitor.py`, migration 003 |
-| 9 | Scheduling and deployment (GitHub Actions) | Workflows written: `.github/workflows/` (needs repo + secrets) |
-| 10 | Next.js dashboard and analytics | |
+| 9 | Scheduling and deployment (GitHub Actions) | Done: `.github/workflows/` (ingest 3x daily, archive daily, backfill, CI) |
+| 10 | Next.js dashboard and analytics | Next |
 
 ## Data sources
 
