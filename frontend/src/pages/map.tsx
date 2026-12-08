@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import type { PickingInfo } from "@deck.gl/core"
-import { ChevronDown, Loader2 } from "lucide-react"
+import { AlertTriangle, ChevronDown, Loader2 } from "lucide-react"
 import { useAqiLatest, useEvents, useFirePoints, type EventRow, type Pollutant } from "@/lib/api"
 import { AIR, HAZARDS, LAYER_CATEGORIES, type LayerKey } from "@/lib/hazards"
 import { BANDS, POLLUTANTS, POLLUTANT_ORDER } from "@/lib/cpcb"
@@ -115,6 +115,20 @@ export default function MapPage() {
   }, [fires.data, windowEvents, aqi.data, pollutant])
 
   const loading = fires.isLoading || events.isLoading || aqi.isLoading
+  // A layer whose data failed to load must not read as "none": name it and offer a retry.
+  const failed = [
+    fires.isError && "fire hotspots",
+    events.isError && "earthquakes, floods and cyclones",
+    aqi.isError && "air pollution",
+  ].filter(Boolean) as string[]
+  const failedLayer: Record<LayerKey, boolean> = {
+    fires: fires.isError, earthquakes: events.isError, floods: events.isError, cyclones: events.isError, air: aqi.isError,
+  }
+  const retryFailed = () => {
+    if (fires.isError) fires.refetch()
+    if (events.isError) events.refetch()
+    if (aqi.isError) aqi.refetch()
+  }
 
   return (
     <div className="relative h-[calc(100dvh-3.5rem)] w-full">
@@ -127,6 +141,13 @@ export default function MapPage() {
         onClick={onClick}
         focus={selected ? [selected.longitude, selected.latitude] : null}
       >
+        {failed.length > 0 && !loading && (
+          <div role="alert" className="absolute left-1/2 top-3 z-20 flex w-[min(460px,calc(100%-1.5rem))] -translate-x-1/2 items-start gap-3 rounded-md border border-destructive/40 bg-card px-3 py-2.5 text-[13px] shadow-sm max-sm:top-16">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <p className="flex-1">Could not load {failed.join(" or ")}. Those layers are empty until the data loads.</p>
+            <button type="button" onClick={retryFailed} className="shrink-0 rounded-md border bg-background px-2.5 py-1 text-xs font-medium transition-colors duration-150 hover:bg-accent">Try again</button>
+          </div>
+        )}
         {loading && (
           <div role="status" className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-xs shadow-sm">
             <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" /> Loading map data…
@@ -153,7 +174,7 @@ export default function MapPage() {
                     <span aria-hidden className={cn("size-3 shrink-0 rounded-full border-2", !visible[key] && "bg-transparent")}
                       style={{ borderColor: css, background: visible[key] ? css : undefined }} />
                     <span className={cn("flex-1", !visible[key] && "text-muted-foreground")}>{label}</span>
-                    <span className="tabular text-xs text-muted-foreground">{fmtNumber(counts[key])}</span>
+                    <span className="tabular text-xs text-muted-foreground">{failedLayer[key] ? <span title="Could not load">–</span> : fmtNumber(counts[key])}</span>
                     <Switch on={visible[key]} />
                   </button>
                 </li>
