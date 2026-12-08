@@ -5,6 +5,8 @@ floods, cyclones and air pollution from five public sources, cleaned by a Python
 pipeline into Supabase and shown on a React + Vite dashboard (`frontend/`). Data is fetched
 periodically, not in real time.
 
+Live dashboard: https://sky-watch-bharat.vercel.app
+
 ## Build progress
 
 | # | Step | Status |
@@ -18,7 +20,7 @@ periodically, not in real time.
 | 7 | Archiving and retention | Done: `archive.py` (SQLite in a private Supabase Storage bucket) |
 | 8 | Failure monitoring and alerts | Done: `monitor.py`, migration 003 |
 | 9 | Scheduling and deployment (GitHub Actions) | Done: `.github/workflows/` (ingest 3x daily, archive daily, backfill, CI) |
-| 10 | Dashboard and analytics | Done: `frontend/` (React + Vite), migration 004 views; Vercel deploy pending |
+| 10 | Dashboard and analytics | Done: `frontend/` (React + Vite), migration 004 views; live at https://sky-watch-bharat.vercel.app |
 
 ## Data sources
 

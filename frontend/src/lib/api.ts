@@ -106,23 +106,23 @@ export interface PipelineRun {
 // ---------------------------------------------------------------------------
 const PAGE = 1000 // PostgREST's per-request cap
 
-/** Every row of a query, fetched in parallel pages of 1,000. */
+/** Every row of a query. The first page brings the total count with it; any further
+ *  pages of 1,000 are then fetched in parallel. */
 async function fetchAll<T>(
   table: string,
   build: (q: ReturnType<ReturnType<typeof supabase.from>["select"]>) => typeof q,
   columns = "*",
 ): Promise<T[]> {
-  const head = await build(supabase.from(table).select(columns, { count: "exact", head: true }))
-  if (head.error) throw head.error
-  const total = head.count ?? 0
-  const pages = Math.max(1, Math.ceil(total / PAGE))
-  const results = await Promise.all(
-    Array.from({ length: pages }, (_, i) =>
-      build(supabase.from(table).select(columns)).range(i * PAGE, i * PAGE + PAGE - 1),
+  const first = await build(supabase.from(table).select(columns, { count: "exact" })).range(0, PAGE - 1)
+  if (first.error) throw first.error
+  const rows = [...((first.data ?? []) as T[])]
+  const pages = Math.ceil((first.count ?? rows.length) / PAGE)
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+      build(supabase.from(table).select(columns)).range((i + 1) * PAGE, (i + 2) * PAGE - 1),
     ),
   )
-  const rows: T[] = []
-  for (const r of results) {
+  for (const r of rest) {
     if (r.error) throw r.error
     rows.push(...((r.data ?? []) as T[]))
   }
