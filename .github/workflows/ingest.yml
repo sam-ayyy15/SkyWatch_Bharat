@@ -1,0 +1,69 @@
+name: Ingest
+
+# Three runs a day: 05:47, 13:47 and 21:47 IST (off the hour, when GitHub's scheduler
+# is least loaded; scheduled runs can still start late or, rarely, be skipped; each
+# run's overlapping window and the FIRMS catch-up recover missed runs).
+on:
+  schedule:
+    - cron: "17 0,8,16 * * *"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Source to run
+        type: choice
+        options: [all, usgs, eonet, gdacs, firms, openaq]
+        default: all
+      dry_run:
+        description: Fetch and validate only; write nothing
+        type: boolean
+        default: false
+
+# Ingest, archive and backfill write to the same tables and archive files: one at a
+# time, and a queued run waits instead of cancelling the one in progress.
+concurrency:
+  group: skywatch-database
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write # open/close the failure issue
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: pipeline
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+      OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+      HEALTHCHECKS_URL_INGEST: ${{ secrets.HEALTHCHECKS_URL_INGEST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Run pipeline
+        env:
+          SOURCE: ${{ inputs.source || 'all' }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: uv run --no-sync python pipeline.py --source "$SOURCE" $DRY_RUN --no-log-file
+
+      - name: Open failure issue
+        if: failure() && github.event_name == 'schedule'
+        uses: ./.github/actions/failure-issue
+        with:
+          job: ingest
+          state: failed
+      - name: Close failure issue
+        if: success() && github.event_name == 'schedule'
+        uses: ./.github/actions/failure-issue
+        with:
+          job: ingest
+          state: ok

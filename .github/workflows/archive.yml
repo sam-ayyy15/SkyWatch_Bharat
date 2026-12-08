@@ -1,0 +1,58 @@
+name: Archive
+
+# Daily at 01:15 IST, between ingest runs: moves rows past retention to SQLite files
+# in the private `archives` Storage bucket, verifies the upload, then deletes them.
+on:
+  schedule:
+    - cron: "45 19 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report what would be archived; change nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: skywatch-database
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: pipeline
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      HEALTHCHECKS_URL_ARCHIVE: ${{ secrets.HEALTHCHECKS_URL_ARCHIVE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+      - name: Install
+        run: uv sync --locked --no-dev
+      - name: Archive
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: uv run --no-sync python archive.py $DRY_RUN --no-log-file
+
+      - name: Open failure issue
+        if: failure() && github.event_name == 'schedule'
+        uses: ./.github/actions/failure-issue
+        with:
+          job: archive
+          state: failed
+      - name: Close failure issue
+        if: success() && github.event_name == 'schedule'
+        uses: ./.github/actions/failure-issue
+        with:
+          job: archive
+          state: ok

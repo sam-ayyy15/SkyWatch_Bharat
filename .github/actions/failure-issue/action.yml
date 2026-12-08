@@ -1,0 +1,36 @@
+name: Failure issue
+description: >
+  Keep one open GitHub issue per job while its scheduled runs fail: opened on the
+  first failure (one notification, not one per run), closed when a run succeeds.
+
+inputs:
+  job:
+    description: ingest or archive
+    required: true
+  state:
+    description: failed or ok
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        JOB: ${{ inputs.job }}
+        STATE: ${{ inputs.state }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        title="Pipeline failing: $JOB"
+        open=$(gh issue list --state open --label pipeline-failure --json number,title \
+          --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+        if [ "$STATE" = failed ] && [ -z "$open" ]; then
+          gh label create pipeline-failure --color B60205 \
+            --description "Scheduled pipeline job failing" --force
+          gh issue create --title "$title" --label pipeline-failure --body \
+            "The scheduled **$JOB** run failed: $RUN_URL
+
+        Later failures are not added here; see the Actions tab and the \`pipeline_runs\` table. This issue closes itself when a scheduled $JOB run succeeds."
+        elif [ "$STATE" = ok ] && [ -n "$open" ]; then
+          gh issue close "$open" --comment "Recovered: $RUN_URL succeeded."
+        fi

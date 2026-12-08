@@ -1,0 +1,30 @@
+name: CI
+
+# Lint, types and tests for the pipeline. No secrets: the tests never touch the network.
+on:
+  push:
+    paths: ["pipeline/**", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["pipeline/**", ".github/workflows/ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync mypy .
+      - run: uv run --no-sync pytest

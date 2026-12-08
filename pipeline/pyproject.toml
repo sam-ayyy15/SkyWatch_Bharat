@@ -1,0 +1,44 @@
+[project]
+name = "skywatch-bharat-pipeline"
+version = "0.1.0"
+description = "ETL pipeline: India environmental and disaster data into Supabase."
+readme = "../README.md"
+requires-python = ">=3.11,<3.12"
+license = { text = "MIT" }
+dependencies = [
+    "requests>=2.32",
+    "python-dotenv>=1.0",
+    "supabase>=2.15",
+    "shapely>=2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-requests>=2.32",
+    "types-shapely>=2.0",
+]
+
+[tool.uv]
+# Scripts run in place (python pipeline.py); this is not an installable package.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+exclude = ["^tests/"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"

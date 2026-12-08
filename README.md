@@ -1,0 +1,152 @@
+# SkyWatch Bharat
+
+India-focused environmental and natural-disaster monitoring: fire hotspots, earthquakes,
+floods, cyclones and air pollution from five public sources, cleaned by a Python ETL
+pipeline into Supabase and shown on a Next.js dashboard. Data is fetched periodically,
+not in real time.
+
+## Build progress
+
+| # | Step | Status |
+|---|------|--------|
+| 1 | Fetch from one REST API (USGS) | Done: `pipeline/fetchers/usgs.py` |
+| 2 | Python ETL pipeline | Done: `pipeline/pipeline.py` (extract, validate, normalize, dedupe, load) |
+| 3 | Supabase SQL schema | Done: `pipeline/migrations/001_initial_schema.sql`, verified by `tools/verify_db.py` |
+| 4 | All five sources (FIRMS, EONET, GDACS, OpenAQ) | Done: `pipeline/fetchers/` |
+| 5 | Normalization and deduplication | Done: `normalize.py`, `geo.py`, `dedupe.py`, migration 002 |
+| 6 | Historical backfill | Done: `backfill.py`; FIRMS gap catch-up in `pipeline.py` |
+| 7 | Archiving and retention | Done: `archive.py` (SQLite in a private Supabase Storage bucket) |
+| 8 | Failure monitoring and alerts | Done: `monitor.py`, migration 003 |
+| 9 | Scheduling and deployment (GitHub Actions) | Workflows written: `.github/workflows/` (needs repo + secrets) |
+| 10 | Next.js dashboard and analytics | |
+
+## Data sources
+
+| Source | Table | What | Window per run | Key |
+|--------|-------|------|----------------|-----|
+| [USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | `events` | Earthquakes M4.0+ | last 90 days | none |
+| [NASA EONET](https://eonet.gsfc.nasa.gov/docs/v3) | `events` | Wildfires, floods, storm tracks, volcanoes | last 90 days | none |
+| [GDACS](https://www.gdacs.org/) | `events` | Cyclone, flood, drought, volcano alerts affecting India | last 90 days | none |
+| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/api/) | `events` | VIIRS NOAA-20 fire hotspots (nominal/high confidence) | last 2 days | `FIRMS_MAP_KEY` |
+| [OpenAQ v3](https://docs.openaq.org/) | `aqi_readings` | Pollutant concentrations from reference monitors | latest per station (≤96 h old) | `OPENAQ_API_KEY` |
+
+Every window overlaps the previous run's, so a missed run is recovered by the next one,
+and upserts on deterministic keys make the overlap harmless. FIRMS's 2-day window is
+widened automatically after missed runs: the run fetches from the newest stored
+hotspot's day, in 5-day requests. OpenAQ serves only the latest value per station, so
+a missed OpenAQ run is not recoverable. OpenAQ values are pollutant concentrations,
+not AQI.
+
+## Pipeline
+
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.11 for you).
+
+```bash
+cd pipeline
+uv sync                                  # create .venv from uv.lock
+cp .env.example .env                     # then fill in keys
+uv run python pipeline.py --dry-run      # fetch + validate, write nothing
+uv run python pipeline.py                # write to Supabase
+uv run python pipeline.py --source usgs  # one source
+
+uv run python -m tools.verify_db         # live DB: tables exist, public key read-only
+
+uv run pytest                            # tests (no network)
+uv run ruff check . && uv run mypy .     # lint, strict types
+```
+
+Each run, per source: **fetch**, then **validate** against the `events` contract
+(`validate.py`; bad rows are dropped and logged, never stored), **dedupe** on the
+conflict key, then **upsert** in 500-row batches. IDs are deterministic
+(`USGS-<usgs id>`), so reruns are idempotent. One failing source never stops the others,
+and the exit code is non-zero if any source failed. Logs go to the console and to
+`pipeline/logs/pipeline.log` (rotating, 5 MB x 7).
+
+### Normalization and deduplication
+
+- **Place and scope.** Every row gets `state`, `district` and `india_distance_km` from
+  India's official boundaries (`pipeline/data/`, geoBoundaries, ODbL). Fires and air
+  monitors must be inside India; earthquakes and EONET events within 100 km; storms
+  within 300 km of their track's nearest point; GDACS alerts (already filtered to
+  India) at any distance. Out-of-scope rows are dropped and counted.
+- **Units.** Pollutants are converted to CPCB units (CO in mg/m³, others in µg/m³; gases
+  at 25 °C, 1 atm). The source value and unit are kept in `source_value`/`source_unit`.
+  OpenAQ labels CPCB's CO (mg/m³) as "ppb"; values below a physical floor are read as
+  mg/m³.
+- **Cross-source duplicates** are linked, not deleted: `duplicate_of` points EONET
+  copies of GDACS floods and cyclones (and superseded USGS ids) at the canonical row.
+  The `events_canonical` view hides them.
+
+`tools/renormalize.py [--apply]` re-runs normalization over stored rows after a rule
+change.
+
+### Backfill
+
+```bash
+uv run python backfill.py --dry-run          # all sources, back to retention
+uv run python backfill.py --source usgs --days 120
+```
+
+Windows go through the same validate, normalize and upsert path as scheduled runs, so
+reruns are safe. OpenAQ has no backfill (per-sensor history at 60 requests/minute is
+hours of requests); its history builds up from scheduled runs.
+
+### Archiving and retention
+
+| Source | Kept in Supabase |
+|--------|------------------|
+| USGS, EONET, GDACS | 365 days |
+| FIRMS | 30 days |
+| OpenAQ | 30 days |
+| `pipeline_runs` | 180 days (deleted, not archived) |
+
+`archive.py` moves older rows into monthly SQLite files (`events/2026-11.sqlite.gz`)
+in the private `archives` Storage bucket. It restores a month's file before adding to
+it, uploads it, downloads it again to compare, and only then deletes those rows by
+id. Ongoing events are kept whatever their age. `python archive.py --fetch
+events/2026-11` downloads one file for inspection.
+
+## Monitoring
+
+Each run writes one `pipeline_runs` row per source; the `source_status` view gives the
+dashboard each source's last run, last success and newest data. After every run,
+`monitor.py`:
+
+- checks freshness: no successful run for 18 h, or FIRMS data older than 48 h, or
+  OpenAQ data older than 24 h;
+- logs changes: a source failed, recovered, or went stale;
+- annotates the GitHub Actions run and writes a summary table;
+- pings Healthchecks.io if configured, at `/fail` when a source failed or data is
+  stale. Healthchecks.io emails when a job goes down and when it recovers, and also
+  when runs stop arriving at all (for example, GitHub disables schedules on inactive
+  repositories), which the pipeline cannot notice itself.
+
+All channels are optional, and monitoring never changes a run's exit code.
+
+## Scheduling (GitHub Actions)
+
+| Workflow | When | What |
+|----------|------|------|
+| `ingest.yml` | 05:47, 13:47, 21:47 IST, and manually (source, dry run) | `pipeline.py` |
+| `archive.yml` | 01:15 IST daily, and manually | `archive.py` |
+| `backfill.yml` | manual only (source, days, dry run) | `backfill.py` |
+| `ci.yml` | every push and pull request touching `pipeline/` | ruff, mypy, pytest |
+
+Ingest, archive and backfill share one concurrency group, so they never overlap: a
+run that starts while another is going waits for it. A failing scheduled ingest or
+archive opens one `pipeline-failure` issue, which closes itself when a later scheduled
+run succeeds.
+
+Repository secrets (Settings -> Secrets and variables -> Actions):
+
+| Secret | Needed by | Required |
+|--------|-----------|----------|
+| `SUPABASE_URL` | ingest, archive, backfill | yes |
+| `SUPABASE_SERVICE_KEY` | ingest, archive, backfill | yes |
+| `FIRMS_MAP_KEY` | ingest, backfill | yes |
+| `OPENAQ_API_KEY` | ingest | yes |
+| `HEALTHCHECKS_URL_INGEST` | ingest | no (check period 8 h, grace 2 h) |
+| `HEALTHCHECKS_URL_ARCHIVE` | archive | no (period 1 day, grace 3 h) |
+
+GitHub disables scheduled workflows after 60 days without repository activity; the
+Healthchecks.io check is what notices that.
