@@ -230,7 +230,7 @@
    running, the default plus-lighter blend would add the two cream pages into white. */
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html:not([data-vt="map"])::view-transition-group(page) { animation: none; }
+html:not([data-vt|="map"])::view-transition-group(page) { animation: none; }
 ::view-transition-old(page) { animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both; }
 ::view-transition-new(page) { animation: page-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both; }
 html { --turn: 24px; }
@@ -247,19 +247,24 @@ html[data-dir="back"] { --turn: -24px; }
 /* The section links slide sideways to make room for the small name on the map,
    rather than fading between two positions. */
 .sections-nav { view-transition-name: sections-nav; }
+.small-name { view-transition-name: small-name; }
 ::view-transition-group(sections), ::view-transition-group(masthead), ::view-transition-group(sections-nav) {
   animation-duration: 300ms;
   animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-vt="map"]::view-transition-group(page) {
+  html[data-vt|="map"]::view-transition-group(page) {
     animation-duration: 300ms;
     animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
   }
-  html[data-vt="map"]::view-transition-old(masthead) { animation: masthead-up 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
-  html[data-vt="map"]::view-transition-new(masthead) { animation: masthead-down 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
-  html[data-vt="map"]::view-transition-old(page) { animation: fade-out 180ms ease-in both; mix-blend-mode: normal; }
-  html[data-vt="map"]::view-transition-new(page) { animation: fade-in 240ms ease-out 80ms both; mix-blend-mode: normal; }
+  html[data-vt|="map"]::view-transition-old(masthead) { animation: masthead-up 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
+  html[data-vt|="map"]::view-transition-new(masthead) { animation: masthead-down 300ms cubic-bezier(0.3, 0, 0.1, 1) both; }
+  /* The small name never meets the links: arriving, it fades in once they have slid
+     past; leaving, it is gone before they reach it. */
+  html[data-vt="map-in"]::view-transition-new(small-name) { animation: fade-in 140ms ease-out 170ms both; }
+  html[data-vt="map-out"]::view-transition-old(small-name) { animation: fade-out 60ms linear both; }
+  html[data-vt|="map"]::view-transition-old(page) { animation: fade-out 180ms ease-in both; mix-blend-mode: normal; }
+  html[data-vt|="map"]::view-transition-new(page) { animation: fade-in 240ms ease-out 80ms both; mix-blend-mode: normal; }
 }
 @keyframes masthead-up { to { transform: translateY(-100%); } }
 @keyframes masthead-down { from { transform: translateY(-100%); } }

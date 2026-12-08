@@ -7,6 +7,7 @@ import { HAZARDS } from "@/lib/hazards"
 import { eventHref, placeOf } from "@/lib/events"
 import { fmtDay } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { MEMBERS, TEAM } from "@/lib/credits"
 
 interface Item {
   id: string
@@ -175,9 +176,10 @@ function Palette({ onDone }: { onDone: () => void }) {
           </li>
         )}
       </ul>
-      <p className="flex gap-4 border-t px-4 py-2.5 text-xs text-muted-foreground">
-        <span>↑ ↓ to move</span><span>Enter to open</span><span>Esc to close</span>
-      </p>
+      <div className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+        <p className="flex gap-4"><span>↑ ↓ to move</span><span>Enter to open</span><span>Esc to close</span></p>
+        <p className="mt-1.5 text-[11px] italic">Developed by <span className="not-italic font-semibold text-foreground">{TEAM}</span> ({MEMBERS.join(", ")})</p>
+      </div>
     </div>
   )
 }

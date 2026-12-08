@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { useSourceStatus } from "@/lib/api"
 import { SECTIONS, issueNumber } from "@/lib/sections"
 import { fmtIn, nextEdition } from "@/lib/edition"
+import { MEMBERS, TEAM } from "@/lib/credits"
 import { cn } from "@/lib/utils"
 
 const IST = "Asia/Kolkata"
@@ -111,6 +112,7 @@ export function SiteFooter() {
       <div className="border-t border-background/20">
         <div className="kicker mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-[11px] text-background/70 sm:px-6">
           <span>Boundaries: geoBoundaries (ODbL) · Base map © OpenStreetMap contributors</span>
+          <span>Developed by <span className="text-[var(--ink-accent)]">{TEAM}</span> ({MEMBERS.join(", ")})</span>
           <a href="#main" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }) }}
             className="text-background transition-colors duration-150 hover:text-[var(--ink-accent)]">Back to the top ↑</a>
         </div>

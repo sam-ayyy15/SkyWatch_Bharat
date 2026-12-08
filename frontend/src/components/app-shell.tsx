@@ -173,7 +173,7 @@ export function AppShell() {
     root.dataset.dir = section.n < prevN.current ? "back" : "forward"
     // Entering or leaving the map with the masthead in view: the header slides away
     // (or back) instead of the page turning sideways. See index.css.
-    root.dataset.vt = fullBleed !== prevFull.current && !pastRef.current ? "map" : ""
+    root.dataset.vt = fullBleed !== prevFull.current && !pastRef.current ? (fullBleed ? "map-in" : "map-out") : ""
     prevN.current = section.n
     prevFull.current = fullBleed
     if (!fullBleed) window.scrollTo({ top: 0 })
@@ -217,7 +217,7 @@ export function AppShell() {
 
       <div className={cn("sections-bar sticky top-0 z-50 bg-background", fullBleed ? "border-b-4 border-double rule-ink" : "border-b rule-ink")}>
         <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-4 px-4 sm:px-6">
-          <div className={cn("small-name grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none",
+          <div key={fullBleed ? "map" : "page"} className={cn("small-name grid transition-[grid-template-columns,opacity] duration-200 ease-out motion-reduce:transition-none",
             showSmall ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0")} aria-hidden={!showSmall || undefined} inert={!showSmall || undefined}>
             <div className="min-w-0 overflow-hidden"><SmallName /></div>
           </div>
