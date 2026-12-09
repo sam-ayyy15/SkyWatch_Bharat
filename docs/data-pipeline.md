@@ -27,7 +27,7 @@
 | | |
 |---|---|
 | **Pattern** | Scheduled batch, extract → validate → transform → load, then cross-source linking |
-| **Volume** | ~1,000–2,600 fire hotspots a day (peak ~45,000 a month), ~475 air-quality stations, up to 7 pollutants each, per run, a few hundred events a year |
+| **Volume** | ~1,000–2,600 fire hotspots a day (peak ~45,000 a month), ~475 air-quality stations, up to 6 pollutants each, per run, a few hundred events a year |
 | **Latency** | 8 hours between runs (data is periodic, never presented as real-time) |
 | **Storage** | Supabase PostgreSQL (hot, ≤ 500 MB free tier) + gzipped SQLite in private Storage (cold) |
 | **Cost** | Nothing: GitHub Actions, Supabase and Vercel free tiers |
@@ -97,7 +97,7 @@ flowchart LR
 | **NASA EONET** | Wildfires, floods, storms, volcanoes | JSON, no key | last 90 days | Re-publishes GDACS alerts; storm geometry is a track of points |
 | **GDACS** | Flood, cyclone, drought alerts | GeoJSON, no key | last 90 days | Slow uncached searches (up to 70 s); sometimes HTTP 400 after ~30 s, then fast on retry |
 | **NASA FIRMS** | VIIRS NOAA-20 fire hotspots | CSV, key in URL | last 2 days, widened after gaps | Max 5 days per request; key must be redacted from logs; low-confidence pixels dropped |
-| **OpenAQ v3** | Pollutant concentrations | JSON, key in header | latest value per station (≤ 96 h old) | 60 requests a minute; one request per station; CO labelled "ppb" but sent in mg/m³ |
+| **OpenAQ v3** | Pollutant concentrations | JSON, key in header | latest value per station (≤ 96 h old) | 60 requests a minute; one request per station; CO labelled "ppb" but sent in mg/m³; no ammonia (NH₃) sensors in India, so the schema allows it but the dashboard does not offer it |
 
 All sources are queried with India's bounding box (68.1–97.5° E, 6.5–37.1° N), and then
 each row is placed exactly against India's official boundary.

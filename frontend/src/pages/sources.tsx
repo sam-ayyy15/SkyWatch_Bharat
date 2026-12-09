@@ -28,7 +28,7 @@ const SOURCES = [
   },
   {
     name: "OpenAQ", url: "https://openaq.org/", css: AIR.css,
-    what: "Pollutant concentrations (PM2.5, PM10, NO₂, SO₂, O₃, CO, NH₃) from CPCB and state pollution control board reference monitors.",
+    what: "Pollutant concentrations (PM2.5, PM10, NO₂, SO₂, O₃, CO) from CPCB and state pollution control board reference monitors.",
     cadence: "Latest readings fetched three times a day.", kept: "30 days online, then archived.",
     credit: "OpenAQ, and the originating agency (CPCB / SPCBs). Licences vary by provider.",
   },
