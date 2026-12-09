@@ -15,7 +15,7 @@
 [![CI](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ci.yml/badge.svg)](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ci.yml)
 [![Ingest](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ingest.yml/badge.svg)](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ingest.yml)
 
-[What it does](#what-it-does) · [How it works](#how-it-works) · [Tour](#take-the-tour) · [Run it yourself](#run-it-yourself) · [Team](#team) · [Technical details](#technical-details)
+[What it does](#what-it-does) · [How it works](#how-it-works) · [Data pipeline deep dive](docs/data-pipeline.md) · [Tour](#take-the-tour) · [Run it yourself](#run-it-yourself) · [Team](#team) · [Technical details](#technical-details)
 
 </div>
 
@@ -95,6 +95,12 @@ flowchart TB
   browser.
 - **Watch:** every run is recorded, and Healthchecks.io sends an email when a source
   fails, goes stale or stops running.
+
+> [!TIP]
+> **Want the engineering detail?** [The data pipeline deep dive](docs/data-pipeline.md)
+> explains the design: the data model, idempotent incremental loads, cross-source
+> deduplication, verify-before-delete archiving, orchestration, monitoring, the
+> trade-offs, and common interview questions with answers.
 
 ### What happens to each record
 
@@ -202,7 +208,8 @@ Three.js, Apache ECharts and TanStack Query.
 
 ## Technical details
 
-Open a section to read more.
+Open a section to read more. For the reasoning behind the pipeline's design, see
+[the data pipeline deep dive](docs/data-pipeline.md).
 
 <details>
 <summary><b>Build progress</b></summary>
