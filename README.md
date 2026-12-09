@@ -1,13 +1,211 @@
+<div align="center">
+
+<a href="https://sky-watch-bharat.vercel.app">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screens/overview-dark.jpg">
+    <img src="docs/screens/overview-light.jpg" alt="SkyWatch Bharat overview page: a newspaper-style front page with the day's fire, earthquake and air-pollution figures" width="100%">
+  </picture>
+</a>
+
 # SkyWatch Bharat
 
-India-focused environmental and natural-disaster monitoring: fire hotspots, earthquakes,
-floods, cyclones and air pollution from five public sources, cleaned by a Python ETL
-pipeline into Supabase and shown on a React + Vite dashboard (`frontend/`). Data is fetched
-periodically, not in real time.
+**India's fires, earthquakes, floods, cyclones and air pollution on one page, from five public data sources, updated three times a day.**
 
-Live dashboard: https://sky-watch-bharat.vercel.app
+[![Open the live dashboard](https://img.shields.io/badge/Open_the_live_dashboard-a64b07?style=for-the-badge)](https://sky-watch-bharat.vercel.app)
+[![CI](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ci.yml/badge.svg)](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ci.yml)
+[![Ingest](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ingest.yml/badge.svg)](https://github.com/sam-ayyy15/SkyWatch_Bharat/actions/workflows/ingest.yml)
 
-## Build progress
+[What it does](#what-it-does) · [How it works](#how-it-works) · [Tour](#take-the-tour) · [Run it yourself](#run-it-yourself) · [Team](#team) · [Technical details](#technical-details)
+
+</div>
+
+---
+
+## What it does
+
+Disaster and pollution data for India is public but scattered across five agencies, each
+with its own format, units and update times. SkyWatch Bharat collects it, checks it,
+places every record in an Indian state and district, and lays it out like a daily
+newspaper.
+
+| Hazard | Source | What you can do with it |
+|---|---|---|
+| Fire hotspots | NASA FIRMS (satellite) | See where crop and forest fires burn, day by day, and which states lead |
+| Earthquakes | USGS | Find quakes in and near India, with magnitude and a 3D view of their depth |
+| Floods and droughts | GDACS, NASA EONET | Follow open disaster alerts and their severity |
+| Cyclones | GDACS, NASA EONET | Watch storm tracks drawn across the map |
+| Air pollution | OpenAQ | Compare PM2.5 and other pollutants across cities and states |
+
+The data is fetched on a schedule, not in real time; every page shows when it was last
+updated. Pollutant readings are concentrations with units, not an AQI.
+
+## How it works
+
+Three free services do all the work. On GitHub you can zoom and pan each diagram.
+
+```mermaid
+flowchart TB
+  subgraph SRC["① Five public sources"]
+    FIRMS["NASA FIRMS<br/>fire hotspots"]
+    USGS["USGS<br/>earthquakes"]
+    EONET["NASA EONET<br/>natural events"]
+    GDACS["GDACS<br/>disaster alerts"]
+    OAQ["OpenAQ<br/>air pollution"]
+  end
+
+  subgraph GHA["② GitHub Actions"]
+    ETL["Python pipeline<br/>runs 3 times a day"]
+    HC["Healthchecks.io<br/>emails if a run fails"]
+  end
+
+  subgraph SUPA["③ Supabase"]
+    DB[("PostgreSQL<br/>events and air readings")]
+    BOX[("Private storage<br/>monthly SQLite archives")]
+  end
+
+  subgraph VER["④ Vercel"]
+    WEB["React dashboard<br/>map, charts, pipeline status"]
+  end
+
+  FIRMS & USGS & EONET & GDACS & OAQ --> ETL
+  ETL -.->|"after each run"| HC
+  ETL -->|"clean rows"| DB
+  DB -.->|"archived daily"| BOX
+  DB ==>|"read-only key"| WEB
+  WEB ==> YOU(("You"))
+
+  classDef clay fill:#a64b07,stroke:#a64b07,color:#ffffff
+  classDef paper fill:#f8f5ee,stroke:#191714,color:#191714
+  class ETL,WEB clay
+  class FIRMS,USGS,EONET,GDACS,OAQ,DB,BOX,HC,YOU paper
+  style SRC fill:none,stroke:#a69e92
+  style GHA fill:none,stroke:#a69e92
+  style SUPA fill:none,stroke:#a69e92
+  style VER fill:none,stroke:#a69e92
+```
+
+- **Collect:** a Python job on GitHub Actions calls all five APIs three times a day
+  (05:47, 13:47 and 21:47 IST). Each request overlaps the last one, so a missed run is
+  caught up by the next.
+- **Store:** cleaned rows land in Supabase PostgreSQL. Once they pass their retention
+  period, a daily job moves them into SQLite archives in private storage, and checks
+  each upload before deleting anything.
+- **Show:** the dashboard is a static React site on Vercel. It reads the database with
+  a public key that row-level security limits to reading, so no secret reaches the
+  browser.
+- **Watch:** every run is recorded, and Healthchecks.io sends an email when a source
+  fails, goes stale or stops running.
+
+### What happens to each record
+
+```mermaid
+flowchart LR
+  A["Fetch<br/>from the API"] --> B{"Valid?<br/>fields, time,<br/>coordinates"}
+  B -->|no| X["Dropped<br/>and logged"]
+  B -->|yes| C["Placed in India<br/>state, district,<br/>distance"]
+  C --> D["Units converted<br/>to CPCB units"]
+  D --> E["Duplicates<br/>linked"]
+  E --> F["Saved<br/>idempotent upsert"]
+  F --> G["Run recorded<br/>freshness checked"]
+
+  classDef clay fill:#a64b07,stroke:#a64b07,color:#ffffff
+  class F clay
+```
+
+A record that fails a check is dropped and logged with the reason; the rest of the
+batch still loads. Because every record has a fixed ID, running the pipeline twice
+changes nothing.
+
+## Take the tour
+
+Click a picture to open that page on the live site.
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://sky-watch-bharat.vercel.app/map"><img src="docs/screens/map.jpg" alt="The map page: a fire heatmap over India with layer toggles and a timeline"></a></td>
+    <td width="50%"><a href="https://sky-watch-bharat.vercel.app/analytics"><img src="docs/screens/analytics.jpg" alt="The analytics page in dark mode: fire hotspots per day and fires by state"></a></td>
+  </tr>
+  <tr>
+    <td><b>Map.</b> Fires as heat, hexagons or points; earthquakes, floods, cyclone tracks and air stations as toggles; a 1 to 30 day window with playback; 3D mode.</td>
+    <td><b>Analytics.</b> Fires per day and per state, how often each hazard strikes, earthquake magnitudes and pollutant trends. Every chart has a table view.</td>
+  </tr>
+  <tr>
+    <td><a href="https://sky-watch-bharat.vercel.app/status"><img src="docs/screens/pipeline.jpg" alt="The pipeline page: each source's health, last success and rows written"></a></td>
+    <td><a href="https://sky-watch-bharat.vercel.app/"><img src="docs/screens/overview-dark.jpg" alt="The overview page in dark mode"></a></td>
+  </tr>
+  <tr>
+    <td><b>Pipeline.</b> Each source's health, when it last succeeded, how new its data is, and a link to every run's log.</td>
+    <td><b>Overview.</b> The day's front page: the lead story, the latest events, figures, the city with the worst air, and a light or dark edition.</td>
+  </tr>
+</table>
+
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (<kbd>⌘</kbd> + <kbd>K</kbd> on a Mac) on any page to
+search for states, cities and events.
+
+## Run it yourself
+
+Everything runs on free tiers. You need a Supabase project, a NASA FIRMS map key and an
+OpenAQ API key (both free).
+
+<details>
+<summary><b>Pipeline (Python)</b></summary>
+
+```bash
+cd pipeline
+uv sync                                  # Python 3.11 and dependencies
+cp .env.example .env                     # add your keys
+uv run python pipeline.py --dry-run      # fetch and check, write nothing
+uv run python pipeline.py                # fetch and save to Supabase
+```
+
+Apply the SQL files in `pipeline/migrations/` to your Supabase project first.
+
+</details>
+
+<details>
+<summary><b>Dashboard (React)</b></summary>
+
+```bash
+cd frontend
+cp .env.example .env.local   # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+npm ci
+npm run dev                  # http://localhost:5173
+```
+
+</details>
+
+<details>
+<summary><b>Scheduling (GitHub Actions)</b></summary>
+
+Add `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `FIRMS_MAP_KEY` and `OPENAQ_API_KEY` as
+repository secrets; the workflows in `.github/workflows/` do the rest. See
+[Scheduling](#scheduling) below for the full list.
+
+</details>
+
+## Team
+
+Built for a hackathon by **Team FullMetal Alchemist**:
+
+| | |
+|---|---|
+| Samay Shetty | Sherin Das |
+| Sumanth L | Srujan BN |
+
+## Built with
+
+**Pipeline:** Python 3.11, requests, supabase-py, SQLite.
+**Database:** Supabase PostgreSQL and Storage.
+**Dashboard:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, MapLibre GL JS, deck.gl,
+Three.js, Apache ECharts and TanStack Query.
+**Hosting and automation:** Vercel, GitHub Actions and Healthchecks.io.
+
+## Technical details
+
+Open a section to read more.
+
+<details>
+<summary><b>Build progress</b></summary>
 
 | # | Step | Status |
 |---|------|--------|
@@ -22,7 +220,9 @@ Live dashboard: https://sky-watch-bharat.vercel.app
 | 9 | Scheduling and deployment (GitHub Actions) | Done: `.github/workflows/` (ingest 3x daily, archive daily, backfill, CI) |
 | 10 | Dashboard and analytics | Done: `frontend/` (React + Vite), migration 004 views; live at https://sky-watch-bharat.vercel.app |
 
-## Data sources
+</details>
+<details>
+<summary><b>Data sources</b></summary>
 
 | Source | Table | What | Window per run | Key |
 |--------|-------|------|----------------|-----|
@@ -39,7 +239,9 @@ hotspot's day, in 5-day requests. OpenAQ serves only the latest value per statio
 a missed OpenAQ run is not recoverable. OpenAQ values are pollutant concentrations,
 not AQI.
 
-## Pipeline
+</details>
+<details>
+<summary><b>Pipeline, normalization, backfill and archiving</b></summary>
 
 Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.11 for you).
 
@@ -108,7 +310,9 @@ it, uploads it, downloads it again to compare, and only then deletes those rows 
 id. Ongoing events are kept whatever their age. `python archive.py --fetch
 events/2026-11` downloads one file for inspection.
 
-## Monitoring
+</details>
+<details>
+<summary><b>Monitoring</b></summary>
 
 Each run writes one `pipeline_runs` row per source; the `source_status` view gives the
 dashboard each source's last run, last success and newest data. After every run,
@@ -125,7 +329,10 @@ dashboard each source's last run, last success and newest data. After every run,
 
 All channels are optional, and monitoring never changes a run's exit code.
 
-## Scheduling (GitHub Actions)
+</details>
+<a id="scheduling"></a>
+<details>
+<summary><b>Scheduling (GitHub Actions)</b></summary>
 
 | Workflow | When | What |
 |----------|------|------|
@@ -153,7 +360,9 @@ Repository secrets (Settings -> Secrets and variables -> Actions):
 GitHub disables scheduled workflows after 60 days without repository activity; the
 Healthchecks.io check is what notices that.
 
-## Design decisions
+</details>
+<details>
+<summary><b>Design decisions</b></summary>
 
 Choices that shape what the data includes, with the reason for each. The values live
 in `pipeline/config.py` unless noted.
@@ -167,7 +376,9 @@ in `pipeline/config.py` unless noted.
 | GDACS alert levels | Green = **medium**, Orange = high, Red = extreme | GDACS only raises an alert for an event with potential impact, so even its lowest level is not "low". `low` stays for minor earthquakes and events. |
 | Retention in Supabase | Earthquakes, EONET, GDACS **365 days**; FIRMS and air quality **30 days**; run history 180 days | Events are few (a few hundred a year), so a year of history costs little. FIRMS brings ~45,000 hotspots a month at the October-November crop-burning peak, so 30 days keeps the database inside Supabase's free 500 MB; 30 days of air quality gives a month of pollutant trends. Older rows are archived to monthly SQLite files in private storage, never just deleted. |
 
-## Dashboard
+</details>
+<details>
+<summary><b>Dashboard</b></summary>
 
 `frontend/` is a static single-page app (React, TypeScript, Vite, Tailwind CSS, shadcn/ui)
 that reads Supabase directly with the publishable key; Row Level Security makes that key
@@ -186,7 +397,7 @@ Search (Ctrl/⌘ K or `/`) finds pages, states, cities and events. An earthquake
 include a 3D cutaway (Three.js, loaded only when an earthquake is opened) showing how
 deep it started against a typical 35 km crust. Cyclone tracks come from NASA EONET's
 copy of the storm, which the pipeline links to the GDACS record (`duplicate_of`).
-Page changes crossfade with the View Transitions API. All motion is skipped under
+Page changes use the View Transitions API: pages turn sideways by page number, and on the way to or from the map the masthead slides away while the sections bar glides to the top. All motion is skipped under
 `prefers-reduced-motion`.
 
 The dashboard is laid out like a newspaper: a masthead with the IST date and an issue
@@ -229,3 +440,9 @@ read, with the same publishable key. `api/_assets/` holds the fonts, Bricolage G
 and Inter (SIL Open Font License), and resvg's WebAssembly build (MPL-2.0). These links
 work on Vercel, not under
 `npm run dev`.
+
+</details>
+
+---
+
+<div align="center"><sub>Data: NASA FIRMS, NASA EONET, GDACS, USGS and OpenAQ. Boundaries: geoBoundaries (ODbL). Base map © OpenStreetMap contributors.</sub></div>
