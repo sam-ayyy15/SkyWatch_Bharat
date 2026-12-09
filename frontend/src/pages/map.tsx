@@ -44,7 +44,8 @@ export default function MapPage() {
   const visible = useMemo(() => parseLayers(params.get("layers")), [params])
   const days = Number(params.get("days")) || 7
   const fireMode = (params.get("fires") as FireMode) || "heat"
-  const pollutant = (params.get("pollutant") as Pollutant) || "pm25"
+  const asked = params.get("pollutant") as Pollutant | null
+  const pollutant: Pollutant = asked && POLLUTANT_ORDER.includes(asked) ? asked : "pm25"
   const threeD = params.get("3d") === "1"
   const selectedId = params.get("event")
 
@@ -234,7 +235,7 @@ export default function MapPage() {
             {visible.air && (
               <div>
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">Pollutant</p>
-                <Segmented label="Pollutant" className="w-full" columns={4} value={pollutant}
+                <Segmented label="Pollutant" className="w-full" columns={3} value={pollutant}
                   onChange={(v) => set({ pollutant: v })} options={POLLUTANT_ORDER.map((v) => ({ value: v, label: POLLUTANTS[v].short }))} />
                 <p className="mt-2 text-xs leading-snug text-muted-foreground">
                   Latest single reading per station in {POLLUTANTS[pollutant].unit}, coloured by the CPCB band it falls in. Indicative only: not an AQI.

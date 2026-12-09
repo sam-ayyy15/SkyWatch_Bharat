@@ -34,7 +34,10 @@ export const POLLUTANTS: Record<Pollutant, { label: string; short: string; unit:
   nh3: { label: "Ammonia", short: "NH₃", unit: "µg/m³", averaging: "24-hour" },
 }
 
-export const POLLUTANT_ORDER: Pollutant[] = ["pm25", "pm10", "no2", "o3", "so2", "co", "nh3"]
+// The pollutants the pickers offer. NH₃ keeps its CPCB breakpoints above for the AQI
+// calculation, but no station in OpenAQ's India data reports ammonia, so offering it
+// would only ever show an empty map.
+export const POLLUTANT_ORDER: Pollutant[] = ["pm25", "pm10", "no2", "o3", "so2", "co"]
 
 /** The CPCB band a concentration falls in. For a single reading this is indicative
  *  only: the official index uses 24-hour (or 8-hour) averages. */
