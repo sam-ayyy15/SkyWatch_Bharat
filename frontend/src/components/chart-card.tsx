@@ -53,21 +53,21 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   const button = (o: { value: T; label: string }, ruled: boolean) => (
     <button key={String(o.value)} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
       className={cn("kicker px-2.5 py-1 text-[11px] transition-colors duration-150",
-        ruled ? "" : "border-r last:border-r-0 rule-ink",
-        value === o.value ? "bg-foreground text-background"
-          : cn("text-muted-foreground hover:bg-accent hover:text-foreground", ruled && "bg-background"))}>
+        ruled ? "border-b border-r rule-ink" : "border-r last:border-r-0 rule-ink",
+        value === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
       {o.label}
     </button>
   )
   if (columns) {
-    // The ink shows through 1px gaps as the rules between cells, on every row; an
+    // Each cell rules its right and bottom edge and the group rules the top and left,
+    // so every row is lined and the cells stay transparent like the other pickers. An
     // incomplete last row is closed with blank cells so the grid stays a rectangle.
     const blanks = (columns - (options.length % columns)) % columns
     return (
-      <div role="group" aria-label={label} className={cn("grid gap-px border bg-foreground rule-ink", className)}
+      <div role="group" aria-label={label} className={cn("grid border-l border-t rule-ink", className)}
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {options.map((o) => button(o, true))}
-        {Array.from({ length: blanks }, (_, i) => <span key={`blank-${i}`} aria-hidden className="bg-background" />)}
+        {Array.from({ length: blanks }, (_, i) => <span key={`blank-${i}`} aria-hidden className="border-b border-r rule-ink" />)}
       </div>
     )
   }
