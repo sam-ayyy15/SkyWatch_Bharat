@@ -41,22 +41,39 @@ export function ChartCard({ title, subtitle, chart, table, action, className }: 
 }
 
 /** A row of mutually exclusive text buttons. */
-export function Segmented<T extends string | number>({ value, options, onChange, label, className }: {
+export function Segmented<T extends string | number>({ value, options, onChange, label, className, columns }: {
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
   label: string
   className?: string
+  /** Lay the options out as a ruled grid of this many columns, for long option lists. */
+  columns?: number
 }) {
+  const button = (o: { value: T; label: string }, ruled: boolean) => (
+    <button key={String(o.value)} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+      className={cn("kicker px-2.5 py-1 text-[11px] transition-colors duration-150",
+        ruled ? "" : "border-r last:border-r-0 rule-ink",
+        value === o.value ? "bg-foreground text-background"
+          : cn("text-muted-foreground hover:bg-accent hover:text-foreground", ruled && "bg-background"))}>
+      {o.label}
+    </button>
+  )
+  if (columns) {
+    // The ink shows through 1px gaps as the rules between cells, on every row; an
+    // incomplete last row is closed with blank cells so the grid stays a rectangle.
+    const blanks = (columns - (options.length % columns)) % columns
+    return (
+      <div role="group" aria-label={label} className={cn("grid gap-px border bg-foreground rule-ink", className)}
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+        {options.map((o) => button(o, true))}
+        {Array.from({ length: blanks }, (_, i) => <span key={`blank-${i}`} aria-hidden className="bg-background" />)}
+      </div>
+    )
+  }
   return (
     <div role="group" aria-label={label} className={cn("inline-flex flex-wrap border rule-ink", className)}>
-      {options.map((o) => (
-        <button key={String(o.value)} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
-          className={cn("kicker border-r px-2.5 py-1 text-[11px] transition-colors duration-150 last:border-r-0 rule-ink",
-            value === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
-          {o.label}
-        </button>
-      ))}
+      {options.map((o) => button(o, false))}
     </div>
   )
 }
